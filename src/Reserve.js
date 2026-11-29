@@ -7,6 +7,9 @@ export default function Reserve() {
     const mountRef = useRef(null);
     const thumbRef = useRef(null);
     const engineRef = useRef(null);
+    const speedoRef = useRef(null);
+    const dotRef = useRef(null);
+    const boostRef = useRef(null);
     const [zoneId, setZoneId] = useState(null);
     const [webglError, setWebglError] = useState(false);
 
@@ -22,6 +25,22 @@ export default function Reserve() {
             engine?.dispose();
             engineRef.current = null;
         };
+    }, []);
+
+    // drive the HUD (speedometer + minimap dot) straight from the engine
+    useEffect(() => {
+        let raf;
+        const loop = () => {
+            const t = engineRef.current?.getTelemetry?.();
+            if (t) {
+                if (speedoRef.current) speedoRef.current.textContent = String(Math.round(Math.abs(t.speed) * 3.2));
+                if (dotRef.current) { dotRef.current.setAttribute('cx', t.x); dotRef.current.setAttribute('cy', t.z); }
+                if (boostRef.current) boostRef.current.hidden = !t.boost;
+            }
+            raf = requestAnimationFrame(loop);
+        };
+        raf = requestAnimationFrame(loop);
+        return () => cancelAnimationFrame(raf);
     }, []);
 
     const jump = (i) => {
@@ -99,8 +118,23 @@ export default function Reserve() {
 
             <div className="reserve-hint" aria-hidden="true">
                 <span>WASD / arrows — drive</span>
+                <span>shift — boost</span>
                 <span>click / tap — move</span>
                 <span>1–5 — jump</span>
+            </div>
+
+            <svg className="minimap" viewBox="-20 -26 56 44" aria-hidden="true">
+                <circle cx="0" cy="0" r="34" className="mm-island" />
+                {zones.map((z) => (
+                    <circle key={z.id} cx={z.position[0]} cy={z.position[1]} r="1.7" className="mm-pad" style={{ fill: z.color }} />
+                ))}
+                <circle ref={dotRef} cx="0" cy="0" r="1.2" className="mm-dot" />
+            </svg>
+
+            <div className="speedo">
+                <span className="speedo-val" ref={speedoRef}>0</span>
+                <span className="speedo-unit">km/h</span>
+                <span className="speedo-boost" ref={boostRef} hidden>BOOST</span>
             </div>
 
             {zone && (

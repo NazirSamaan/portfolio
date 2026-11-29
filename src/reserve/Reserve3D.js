@@ -17,9 +17,11 @@ import { zones } from './reserveData';
    ============================================================ */
 
 const ISLAND_RADIUS = 34;
-const MAX_SPEED = 11;
-const ACCEL = 16;
-const TURN = 2.6;
+const MAX_SPEED = 20;
+const BOOST_SPEED = 34;
+const ACCEL = 30;
+const BRAKE = 44;
+const TURN = 3.4;
 const ROVER_RADIUS = 1.05;
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
@@ -434,6 +436,7 @@ export default class Reserve3D {
 
         this.input.steer = steer;
         this.input.throttle = throttle;
+        this.input.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     }
 
     /* public API used by the React shell */
@@ -456,6 +459,17 @@ export default class Reserve3D {
         const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
         const hit = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(plane, hit)) this.tapDrive(hit.x, hit.z);
+    }
+
+    getTelemetry() {
+        return {
+            speed: this.roverSpeed,
+            boost: !!this.input.boost,
+            x: this.roverPos.x,
+            z: this.roverPos.z,
+            heading: this.roverHeading,
+            currentZone: this.currentZone
+        };
     }
 
     teleport(id) {
@@ -505,17 +519,25 @@ export default class Reserve3D {
             }
         } else {
             const dir = throttle < 0 ? -1 : 1;
-            this.roverHeading += steer * TURN * dt * dir;
+            const ratio = Math.abs(this.roverSpeed) / BOOST_SPEED;
+            this.roverHeading += steer * TURN * dt * dir * (1 - ratio * 0.35);
         }
 
-        this.roverSpeed += throttle * ACCEL * dt;
-        this.roverSpeed *= Math.pow(0.9, dt * 60); // drag
-        this.roverSpeed = THREE.MathUtils.clamp(this.roverSpeed, -MAX_SPEED, MAX_SPEED);
+        const cap = this.input.boost ? BOOST_SPEED : MAX_SPEED;
+        if (throttle > 0) {
+            this.roverSpeed += ACCEL * dt;
+        } else if (throttle < 0) {
+            this.roverSpeed -= (this.roverSpeed > 0 ? BRAKE : ACCEL) * dt;
+        } else {
+            this.roverSpeed *= Math.pow(0.9, dt * 60); // coasting drag
+        }
+        this.roverSpeed = THREE.MathUtils.clamp(this.roverSpeed, -BOOST_SPEED * 0.5, cap);
 
         const fx = Math.sin(this.roverHeading);
         const fz = Math.cos(this.roverHeading);
-        this.roverPos.x += fx * this.roverSpeed * dt;
-        this.roverPos.z += fz * this.roverSpeed * dt;
+        const drift = steer * Math.abs(this.roverSpeed) * 0.24;
+        this.roverPos.x += (fx * this.roverSpeed - fz * drift) * dt;
+        this.roverPos.z += (fz * this.roverSpeed + fx * drift) * dt;
 
         // island boundary (soft)
         const r = Math.hypot(this.roverPos.x, this.roverPos.z);
@@ -657,15 +679,31 @@ export default class Reserve3D {
     }
 
     _updateCamera(dt) {
-        const target = this.roverPos;
-        const desired = new THREE.Vector3(target.x, 24, target.z + 17);
+        const s = Math.abs(this.roverSpeed);
+        const h = this.roverHeading;
+        const back = 9 + s * 0.28;
+        const height = 4.4 + s * 0.1;
+        const desired = new THREE.Vector3(
+            this.roverPos.x - Math.sin(h) * back,
+            height,
+            this.roverPos.z - Math.cos(h) * back
+        );
         if (this._snapCamera) {
             this.camera.position.copy(desired);
             this._snapCamera = 0;
         } else {
-            this.camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
+            this.camera.position.lerp(desired, 1 - Math.pow(0.0005, dt));
         }
-        this.camera.lookAt(target.x, 0.5, target.z - 3);
+        this.camera.lookAt(
+            this.roverPos.x + Math.sin(h) * 7,
+            1.2,
+            this.roverPos.z + Math.cos(h) * 7
+        );
+        const fov = 52 + s * 0.8;
+        if (Math.abs(this.camera.fov - fov) > 0.05) {
+            this.camera.fov = fov;
+            this.camera.updateProjectionMatrix();
+        }
     }
 
     /* -------------------------------------------------------- resize / dispose */
