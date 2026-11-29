@@ -14,6 +14,7 @@ export default function Reserve() {
     const [webglError, setWebglError] = useState(false);
     const [menuOpen, setMenuOpen] = useState(true);
     const [selectedProject, setSelectedProject] = useState(null);
+    const [maximized, setMaximized] = useState(false);
     const asset = (path) => `${process.env.PUBLIC_URL || ''}/${path}`;
 
     useEffect(() => {
@@ -209,7 +210,7 @@ export default function Reserve() {
                         <ul className="panel-projects">
                             {zone.projects.map((p) => (
                                 <li key={p.title}>
-                                    <button type="button" className="project-open" onClick={() => setSelectedProject({ ...p, zone: zone.title })}>
+                                    <button type="button" className="project-open" onClick={() => { setSelectedProject({ ...p, zone: zone.title }); setMaximized(false); }}>
                                         {p.image && <img className="project-thumb" src={asset(p.image)} alt="" loading="lazy" />}
                                         <span className="project-open-body">
                                             <b>{p.title}</b>
@@ -235,9 +236,10 @@ export default function Reserve() {
             )}
 
             {selectedProject && (
-                <div className="detail-backdrop" onClick={() => setSelectedProject(null)}>
-                    <div className="project-detail" role="dialog" aria-modal="true" aria-label={selectedProject.title} onClick={(e) => e.stopPropagation()}>
-                        <button type="button" className="detail-close" onClick={() => setSelectedProject(null)} aria-label="Close project details">×</button>
+                <div className={`detail-backdrop${maximized ? ' maximized' : ''}`} onClick={() => { setSelectedProject(null); setMaximized(false); }}>
+                    <div className={`project-detail${maximized ? ' maximized' : ''}`} role="dialog" aria-modal="true" aria-label={selectedProject.title} onClick={(e) => e.stopPropagation()}>
+                        <button type="button" className="detail-max" onClick={() => setMaximized((m) => !m)} aria-label={maximized ? 'Restore size' : 'Maximize'}>{maximized ? '⤡' : '⤢'}</button>
+                        <button type="button" className="detail-close" onClick={() => { setSelectedProject(null); setMaximized(false); }} aria-label="Close project details">×</button>
                         <span className="detail-zone">{selectedProject.zone}</span>
                         <h2>{selectedProject.title}</h2>
                         {selectedProject.image && <img className="detail-img" src={asset(selectedProject.image)} alt={selectedProject.title} />}
