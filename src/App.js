@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePortfolioContent } from './portfolioStore';
 import { safeUrl, safeImageUrl } from './portfolioValidation';
 import { experienceParagraphs } from './experienceCopy';
@@ -21,15 +21,11 @@ const NAV = [
     { id: 'contact', label: 'Contact' }
 ];
 
-function Kicker({ children }) {
-    return <span className="kicker mono">{children}</span>;
-}
-
-function Section({ id, index, title, lede, children }) {
+function Section({ id, no, title, lede, children }) {
     return (
         <section id={id} data-nav={id} className="section">
             <div className="section-head">
-                <Kicker>{index} · {title}</Kicker>
+                <span className="no mono">{no}</span>
                 <h2>{title}</h2>
                 {lede && <p className="lede">{lede}</p>}
             </div>
@@ -82,14 +78,13 @@ export default function App() {
         notify(ok ? 'Email copied to clipboard' : profile.email);
     }, [profile.email, notify]);
 
-    /* highlight the section currently on screen */
     useEffect(() => {
-        const ids = ['home', 'about', 'work', 'skills', 'experience', 'education', 'contact'];
+        const ids = ['home', 'about', 'work', 'skills', 'experience', 'contact'];
         const onScroll = () => {
             let current = 'home';
             for (const id of ids) {
                 const el = document.getElementById(id);
-                if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.4) current = id;
+                if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.35) current = id;
             }
             setActive(current);
         };
@@ -132,70 +127,90 @@ export default function App() {
         return Object.entries(map);
     }, [skills]);
 
+    const go = (id) => (e) => { e.preventDefault(); navigate(id); };
+
+    const controls = (
+        <>
+            <button type="button" className="tool-btn mono" aria-pressed={reader} title="Reader mode" onClick={() => setReader(!reader)}>
+                <Icon name="scan" size={15} />
+                <span className="tool-btn-label">{reader ? 'Play' : 'Read'}</span>
+            </button>
+            <button type="button" className="icon-btn" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} onClick={() => setLight(!light)}>
+                <Icon name={light ? 'moon' : 'sun'} size={16} />
+            </button>
+            <button type="button" className="icon-btn" aria-label="Open terminal" onClick={() => setTerminal(true)}>
+                <Icon name="terminal" size={16} />
+            </button>
+            <button type="button" className="kbd-btn mono" onClick={() => setPalette(true)}>⌘K</button>
+        </>
+    );
+
+    const brand = (
+        <a className="brand" href="#home" onClick={go('home')}>
+            <span className="brand-mark" aria-hidden="true">NS</span>
+            <span className="brand-name">Nazir Samaan</span>
+        </a>
+    );
+
     return (
         <div className="site">
-            <header className="header">
-                <a className="brand" href="#home" onClick={(e) => { e.preventDefault(); navigate('home'); }}>
-                    <span className="brand-mark" aria-hidden="true">NS</span>
-                    <span className="brand-name">Nazir Samaan</span>
-                </a>
+            <aside className="rail">
+                <div className="rail-brand">
+                    {brand}
+                    <p className="rail-role">{profile.role}</p>
+                </div>
 
-                <nav className="nav" aria-label="Main navigation">
-                    {NAV.map((n) => (
-                        <a key={n.id} href={`#${n.id}`} className={active === n.id ? 'active' : ''}
-                            onClick={(e) => { e.preventDefault(); navigate(n.id); }}>{n.label}</a>
+                <nav className="rail-nav" aria-label="Main">
+                    {NAV.map((n, i) => (
+                        <a key={n.id} href={`#${n.id}`} className={active === n.id ? 'active' : ''} onClick={go(n.id)}>
+                            <span className="idx mono">{String(i + 1).padStart(2, '0')}</span>
+                            <span>{n.label}</span>
+                        </a>
                     ))}
                 </nav>
 
-                <div className="nav-actions">
-                    <button type="button" className="tool-btn mono" aria-pressed={reader} title="Reader mode"
-                        onClick={() => setReader(!reader)}>
-                        <Icon name="scan" size={16} />
-                        <span className="tool-btn-label">{reader ? 'Play' : 'Read'}</span>
-                    </button>
-                    <button type="button" className="icon-btn" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'}
-                        onClick={() => setLight(!light)}>
-                        <Icon name={light ? 'moon' : 'sun'} size={17} />
-                    </button>
-                    <button type="button" className="icon-btn" aria-label="Open terminal" onClick={() => setTerminal(true)}>
-                        <Icon name="terminal" size={17} />
-                    </button>
-                    <button type="button" className="kbd-btn mono" onClick={() => setPalette(true)}>
-                        ⌘K
-                    </button>
+                <div className="rail-meta">
+                    <p><span className="k mono">LOC</span><span>{profile.location}</span></p>
+                    <p><span className="k mono">STATUS</span><span>{profile.availability}</span></p>
+                    <p><span className="k mono">EMAIL</span><a href={`mailto:${encodeURIComponent(profile.email)}`}>{profile.email}</a></p>
+                    <p><span className="k mono">GITHUB</span><a href={github} target="_blank" rel="noreferrer">NazirSamaan <Icon name="external" size={12} /></a></p>
                 </div>
-            </header>
 
-            <main>
-                {/* ---------- HERO ---------- */}
-                {reader ? (
-                    <section id="home" data-nav="home" className="hero hero-reader">
-                        <Kicker>{profile.availability}</Kicker>
-                        <h1 className="hero-name">{profile.name}</h1>
+                <div className="rail-tools">{controls}</div>
+            </aside>
+
+            <header className="mobile-header">
+                {brand}
+                <div className="mobile-tools">{controls}</div>
+            </header>
+            <nav className="mobile-nav" aria-label="Main">
+                {NAV.map((n, i) => (
+                    <a key={n.id} href={`#${n.id}`} className={active === n.id ? 'active' : ''} onClick={go(n.id)}>
+                        <span className="idx mono">{String(i + 1).padStart(2, '0')}</span>{n.label}
+                    </a>
+                ))}
+            </nav>
+
+            <main className="canvas">
+                {/* ---------- 00 · HERO ---------- */}
+                <section id="home" data-nav="home" className={reader ? 'hero hero-reader' : 'hero'}>
+                    <div className="hero-head">
+                        <span className="no mono">00 · Index</span>
+                        <span className="hero-stamp mono">PORTFOLIO — {new Date().getFullYear()}</span>
+                    </div>
+
+                    <div className="hero-copy">
+                        <span className="kicker mono"><span className="pulse" aria-hidden="true" /> {profile.availability}</span>
+                        <h1 className="hero-name">{profile.firstName}<br />{profile.lastName}</h1>
                         <p className="hero-role">{profile.role}</p>
                         <p className="hero-tagline">{profile.tagline}</p>
                         <div className="hero-actions">
-                            <a className="btn" href="#work" onClick={(e) => { e.preventDefault(); navigate('work'); }}>See my work <Icon name="down" size={16} /></a>
-                            <a className="btn ghost" href="#contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }}>Get in touch</a>
+                            <a className="btn" href="#work" onClick={go('work')}>See my work <Icon name="down" size={16} /></a>
+                            <a className="btn ghost" href="#contact" onClick={go('contact')}>Get in touch</a>
                         </div>
-                    </section>
-                ) : (
-                    <section id="home" data-nav="home" className="hero">
-                        <div className="hero-copy">
-                            <Kicker><span className="pulse" aria-hidden="true" /> {profile.availability}</Kicker>
-                            <h1 className="hero-name">{profile.firstName}<br />{profile.lastName}</h1>
-                            <p className="hero-role">{profile.role}</p>
-                            <p className="hero-tagline">{profile.tagline}</p>
-                            <div className="hero-actions">
-                                <a className="btn" href="#work" onClick={(e) => { e.preventDefault(); navigate('work'); }}>See my work <Icon name="down" size={16} /></a>
-                                <a className="btn ghost" href="#contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }}>Get in touch</a>
-                            </div>
-                            <div className="hero-meta mono">
-                                <span><Icon name="pin" size={14} /> {profile.location}</span>
-                                <span><Icon name="mail" size={14} /> {profile.email}</span>
-                            </div>
-                        </div>
+                    </div>
 
+                    {!reader && (
                         <div className="hero-toy">
                             <div className="toy-frame">
                                 <div className="toy-head">
@@ -205,59 +220,75 @@ export default function App() {
                                 <div className="toy-stage">
                                     <DeskToy theme={light ? 'light' : 'dark'} />
                                 </div>
-                                <div className="toy-hint mono">drag the blocks · they fall &amp; bounce</div>
+                                <div className="toy-hint mono">drag · toss · it bounces</div>
                             </div>
                         </div>
-                    </section>
-                )}
+                    )}
 
-                {/* ---------- ABOUT ---------- */}
-                <Section id="about" index="01" title="About me" lede="The short version, told straight.">
+                    <div className="hero-foot">
+                        <span className="mono">scroll ↓</span>
+                        <span className="mono">{profile.location}</span>
+                        <button type="button" className="mono hero-cmd" onClick={() => setPalette(true)}>⌘K — command</button>
+                    </div>
+                </section>
+
+                {/* ---------- 01 · ABOUT ---------- */}
+                <Section id="about" no="01" title="About" lede="Who I am, stated plainly.">
                     <div className="about-grid">
-                        <div className="about-portrait">
-                            {safeImageUrl(profile.aboutImage) && <img src={safeImageUrl(profile.aboutImage)} alt={`${profile.name} in graduation robes`} loading="lazy" />}
+                        <div className="about-main">
+                            <p className="about-statement">{profile.bio}</p>
+                            <p className="about-extra">{profile.bioExtra}</p>
                         </div>
-                        <div className="about-copy">
-                            <h3>{profile.aboutTitle}</h3>
-                            <p>{profile.bio}</p>
-                            <p>{profile.bioExtra}</p>
-                            <ul className="facts">
-                                <li><span className="mono fact-k">based in</span><span>{profile.location}</span></li>
-                                <li><span className="mono fact-k">focus</span><span>{profile.focus}</span></li>
-                                <li><span className="mono fact-k">status</span><span>{profile.availability}</span></li>
-                            </ul>
+                        <div className="about-side">
+                            {safeImageUrl(profile.aboutImage) && <img className="about-portrait" src={safeImageUrl(profile.aboutImage)} alt={`${profile.name} in graduation robes`} loading="lazy" />}
+                            <dl className="facts">
+                                <div><dt className="mono">based in</dt><dd>{profile.location}</dd></div>
+                                <div><dt className="mono">focus</dt><dd>{profile.focus}</dd></div>
+                                <div><dt className="mono">status</dt><dd>{profile.availability}</dd></div>
+                            </dl>
                         </div>
                     </div>
                 </Section>
 
-                {/* ---------- WORK ---------- */}
+                {/* ---------- 02 · WORK ---------- */}
                 <Projects projects={projects} github={github} />
 
-                {/* ---------- SKILLS ---------- */}
-                <Section id="skills" index="03" title="Skills" lede="What I reach for, most days.">
-                    <div className="skill-groups">
-                        {groupedSkills.map(([category, list]) => (
-                            <div key={category} className="skill-group">
-                                <h3 className="mono">{category}</h3>
-                                <ul className="skill-chips">
-                                    {list.map((s) => <li key={s.id} className="skill-chip mono">{s.name}</li>)}
-                                </ul>
-                            </div>
-                        ))}
-                    </div>
+                {/* ---------- 03 · SKILLS ---------- */}
+                <Section id="skills" no="03" title="Skills" lede="A technical index, not a cloud of pills.">
+                    <table className="skill-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">Skill</th>
+                                <th scope="col">Category</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {groupedSkills.map(([category, list]) => (
+                                <Fragment key={category}>
+                                    <tr className="skill-group"><td colSpan={3}>{category}</td></tr>
+                                    {list.map((s, i) => (
+                                        <tr key={s.id}>
+                                            <td className="idx">{String(i + 1).padStart(2, '0')}</td>
+                                            <td><span className="sym" aria-hidden="true">{s.symbol}</span> {s.name}</td>
+                                            <td className="cat">{s.category}</td>
+                                        </tr>
+                                    ))}
+                                </Fragment>
+                            ))}
+                        </tbody>
+                    </table>
                 </Section>
 
-                {/* ---------- EXPERIENCE ---------- */}
-                <Section id="experience" index="04" title="Experience" lede="Places I've actually worked, and what I did there.">
-                    <div className="roles">
+                {/* ---------- 04 · EXPERIENCE ---------- */}
+                <Section id="experience" no="04" title="Experience" lede="Where I've worked, and the honest version of what I did.">
+                    <div className="ledger">
                         {experience.map((item) => (
-                            <article key={item.id} className="role">
-                                <div className="role-meta">
-                                    <span className="mono role-period">{item.period}</span>
+                            <article key={item.id} className="ledger-entry">
+                                <div className="ledger-period mono">{item.period}</div>
+                                <div className="ledger-body">
                                     <h3>{item.title}</h3>
-                                    <p className="role-org">{item.organization}</p>
-                                </div>
-                                <div className="role-body">
+                                    <p className="org">{item.organization}</p>
                                     {experienceParagraphs(item).map((para, i) => <p key={i}>{para}</p>)}
                                     {item.tags.length > 0 && (
                                         <span className="card-tags">{item.tags.slice(0, 6).map((t) => <i key={t}>{t}</i>)}</span>
@@ -266,34 +297,34 @@ export default function App() {
                             </article>
                         ))}
                     </div>
-                </Section>
 
-                {/* ---------- EDUCATION ---------- */}
-                <Section id="education" index="05" title="Education & training" lede="The paper trail.">
-                    <div className="edu-list">
-                        {education.map((item) => (
-                            <article key={item.id} className="edu-card">
-                                <span className="mono edu-period">{item.period}</span>
-                                <h3>{item.title}</h3>
-                                <p className="role-org">{item.institution}</p>
-                                <p>{item.description}</p>
-                            </article>
-                        ))}
-                        {certifications.map((item) => (
-                            <article key={item.id} className="edu-card cert">
-                                <span className="mono edu-period">{item.year}</span>
-                                <h3>{item.title}</h3>
-                                <p className="role-org">{item.issuer}</p>
-                                <p>{item.description}</p>
-                            </article>
-                        ))}
+                    <div className="background-block">
+                        <h3 className="background-title mono">Background — education &amp; training</h3>
+                        <ul className="credential-list">
+                            {education.map((e) => (
+                                <li key={e.id}>
+                                    <span className="mono cred-period">{e.period}</span>
+                                    <span className="cred-title">{e.title}</span>
+                                    <span className="cred-org">{e.institution}</span>
+                                </li>
+                            ))}
+                            {certifications.map((c) => (
+                                <li key={c.id}>
+                                    <span className="mono cred-period">{c.year}</span>
+                                    <span className="cred-title">{c.title}</span>
+                                    <span className="cred-org">{c.issuer}</span>
+                                </li>
+                            ))}
+                        </ul>
                     </div>
                 </Section>
 
-                {/* ---------- CONTACT ---------- */}
-                <Section id="contact" index="06" title="Get in touch" lede="The fastest way to reach me is email — one click, it's copied.">
+                {/* ---------- 05 · CONTACT ---------- */}
+                <Section id="contact" no="05" title="Contact" lede="One click copies my email. Or write a message.">
                     <div className="contact-grid">
-                        <div className="contact-aside">
+                        <div className="contact-intro">
+                            <h3 className="contact-hl">Have a role or a project in mind?</h3>
+                            <p>I'm open to software development and data analytics roles. Email is fastest.</p>
                             <button type="button" className="copy-email" onClick={copyEmail}>
                                 <span className="copy-email-ico"><Icon name="mail" size={20} /></span>
                                 <span className="copy-email-text">
@@ -310,6 +341,7 @@ export default function App() {
                             </div>
                         </div>
                         <div className="contact-form-wrap">
+                            <div className="compose-bar mono"><span>new message</span><span>to · {profile.email}</span></div>
                             <ContactForm email={profile.email} />
                         </div>
                     </div>
@@ -320,7 +352,7 @@ export default function App() {
                 <div className="footer-inner">
                     <span className="mono">© {new Date().getFullYear()} {profile.name}</span>
                     <span className="mono">built by hand · no template</span>
-                    <a href="#home" className="mono back-top" onClick={(e) => { e.preventDefault(); navigate('home'); }}>↑ top</a>
+                    <a href="#home" className="mono back-top" onClick={go('home')}>↑ top</a>
                 </div>
             </footer>
 

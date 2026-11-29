@@ -40,9 +40,17 @@ const submit = (form) => act(() => form.dispatchEvent(new Event('submit', { bubb
 test('renders the name, role and all five projects', () => {
     expect(container.querySelector('.hero-name').textContent).toContain('Nazir');
     expect(container.querySelector('.hero-role').textContent).toContain('Software Developer');
-    expect(container.querySelectorAll('.card')).toHaveLength(5);
+    expect(container.querySelectorAll('.project-row')).toHaveLength(5);
     expect(container.textContent).toContain('Wildlife Reporting Mobile App');
     expect(container.textContent).toContain('Customer Segmentation Analysis');
+});
+
+test('clicking a project opens the inspector with its outcome', () => {
+    click(container.querySelector('.project-row'));
+
+    expect(container.querySelector('.inspector')).not.toBeNull();
+    expect(container.querySelector('.inspector').textContent).toContain('Outcome');
+    expect(container.querySelector('.inspector').textContent).toContain('Forestry Department');
 });
 
 test('reader mode swaps the toy for a plain intro', () => {
