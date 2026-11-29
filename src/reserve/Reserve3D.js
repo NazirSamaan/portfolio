@@ -105,8 +105,10 @@ export default class Reserve3D {
         this.groundMat = new CANNON.Material('ground');
         this.crateMat = new CANNON.Material('crate');
         this.barrelMat = new CANNON.Material('barrel');
+        this.roverMat = new CANNON.Material('rover');
         this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.crateMat, { friction: 0.6, restitution: 0.25 }));
         this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.barrelMat, { friction: 0.3, restitution: 0.3 }));
+        this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.roverMat, { friction: 0, restitution: 0 }));
         const groundBody = new CANNON.Body({ mass: 0, material: this.groundMat, shape: new CANNON.Plane() });
         groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
         groundBody.position.y = 0;
@@ -360,12 +362,14 @@ export default class Reserve3D {
         // rounded bumper collider (vertical cylinder), driven by velocity each frame
         this.roverBody = new CANNON.Body({
             mass: 4,
+            material: this.roverMat,
             shape: new CANNON.Cylinder(ROVER_RADIUS, ROVER_RADIUS, 0.9, 10),
             position: new CANNON.Vec3(SPAWN[0], 0.45, SPAWN[1]),
             angularDamping: 0.95,
-            linearDamping: 0.05
+            linearDamping: 0
         });
         this.roverBody.fixedRotation = true;
+        this.roverBody.allowSleep = false;
         this.physicsWorld.addBody(this.roverBody);
 
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 2.1), mat('#e07b39'));
@@ -635,7 +639,7 @@ export default class Reserve3D {
     /* -------------------------------------------------------- update */
 
     _tick = () => {
-        const dt = Math.min(this.clock.getDelta(), 1 / 30);
+        const dt = Math.min(this.clock.getDelta(), 0.05);
         if (!this.paused) {
             this._readInput();
             this._controlRover(dt);
@@ -664,6 +668,13 @@ export default class Reserve3D {
     _controlRover(dt) {
         const { steer, throttle } = this.input;
 
+        // keep the body awake and smooth the steering input
+        this.roverBody.wakeUp();
+        if (this.steerSmooth === undefined) this.steerSmooth = 0;
+        this.steerSmooth = THREE.MathUtils.lerp(this.steerSmooth, steer, 1 - Math.pow(0.0001, dt));
+        const smooth = Math.abs(this.steerSmooth) < 0.02 ? 0 : this.steerSmooth;
+        this.input.steer = smooth;
+
         // start from the physics body's actual position
         this.roverPos.x = this.roverBody.position.x;
         this.roverPos.z = this.roverBody.position.z;
@@ -687,7 +698,7 @@ export default class Reserve3D {
         } else {
             const dir = throttle < 0 ? -1 : 1;
             const ratio = Math.abs(this.roverSpeed) / BOOST_SPEED;
-            this.roverHeading -= steer * TURN * dt * dir * (1 - ratio * 0.35);
+            this.roverHeading -= smooth * TURN * dt * dir * (1 - ratio * 0.35);
         }
 
         const cap = this.input.boost ? BOOST_SPEED : MAX_SPEED;
@@ -702,7 +713,7 @@ export default class Reserve3D {
 
         const fx = Math.sin(this.roverHeading);
         const fz = Math.cos(this.roverHeading);
-        const drift = steer * Math.abs(this.roverSpeed) * 0.24;
+        const drift = smooth * Math.abs(this.roverSpeed) * 0.24;
         this.roverPos.x += (fx * this.roverSpeed - fz * drift) * dt;
         this.roverPos.z += (fz * this.roverSpeed + fx * drift) * dt;
 
@@ -760,6 +771,7 @@ export default class Reserve3D {
     }
 
     _syncRover(dt) {
+        this.roverBody.position.y = 0.45; // keep the collider on the ground
         this.roverPos.x = this.roverBody.position.x;
         this.roverPos.z = this.roverBody.position.z;
         this.roverBody.quaternion.set(0, 0, 0, 1); // keep upright
