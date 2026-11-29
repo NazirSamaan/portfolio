@@ -33,7 +33,7 @@ export default function Reserve() {
         const loop = () => {
             const t = engineRef.current?.getTelemetry?.();
             if (t) {
-                if (speedoRef.current) speedoRef.current.textContent = String(Math.round(Math.abs(t.speed) * 3.2));
+                if (speedoRef.current) speedoRef.current.textContent = String(Math.round(Math.abs(t.speed) * 3.5));
                 if (dotRef.current) { dotRef.current.setAttribute('cx', t.x); dotRef.current.setAttribute('cy', t.z); }
                 if (boostRef.current) boostRef.current.hidden = !t.boost;
             }

@@ -40,10 +40,14 @@ export const zones = [
         position: [20, 12],
         heading: Math.PI * 0.25,
         body: [
-            "Where I turn raw data into decisions people can act on. I work across Python, SQL, Power BI, Process Mining and Big Data analytics."
+            "Where I turn raw data into decisions people can act on — Power BI dashboards, Python analysis, process mining and AI."
         ],
-        stack: ['Python', 'SQL', 'Power BI', 'Process Mining', 'Big Data Analytics'],
+        stack: ['Python', 'SQL', 'Power BI', 'Power Query', 'Process Mining', 'Machine Learning', 'Big Data Analytics'],
         projects: [
+            ['Power BI & Excel dashboards', 'Sales, KPI and business-intelligence reporting with Power BI, Power Query and Excel.'],
+            ['Teen phone addiction analysis', 'Explored how screen time tracks against sleep and mood, then charted it into a readable dashboard.'],
+            ['Process mining analysis', 'Turned event logs into process maps to find where workflows stall (Celonis / ProM).'],
+            ['Customer segmentation', 'Clustered customers from purchasing data with Python and visualised each segment.'],
             ['EcoSense', 'An AI utility/OCR tracker for reading and logging meter readings.'],
             ['Algorithmic trading & analytics', 'Systems that pull market data, backtest signals, and surface the numbers that matter.']
         ]

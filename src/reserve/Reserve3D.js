@@ -17,11 +17,11 @@ import { zones } from './reserveData';
    ============================================================ */
 
 const ISLAND_RADIUS = 34;
-const MAX_SPEED = 20;
-const BOOST_SPEED = 34;
-const ACCEL = 30;
-const BRAKE = 44;
-const TURN = 3.4;
+const MAX_SPEED = 26;
+const BOOST_SPEED = 44;
+const ACCEL = 48;
+const BRAKE = 60;
+const TURN = 3.8;
 const ROVER_RADIUS = 1.05;
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
@@ -681,8 +681,8 @@ export default class Reserve3D {
     _updateCamera(dt) {
         const s = Math.abs(this.roverSpeed);
         const h = this.roverHeading;
-        const back = 9 + s * 0.28;
-        const height = 4.4 + s * 0.1;
+        const back = 6.5 + s * 0.12;
+        const height = 3.8 + s * 0.06;
         const desired = new THREE.Vector3(
             this.roverPos.x - Math.sin(h) * back,
             height,
@@ -692,14 +692,14 @@ export default class Reserve3D {
             this.camera.position.copy(desired);
             this._snapCamera = 0;
         } else {
-            this.camera.position.lerp(desired, 1 - Math.pow(0.0005, dt));
+            this.camera.position.lerp(desired, 1 - Math.pow(0.0001, dt));
         }
         this.camera.lookAt(
             this.roverPos.x + Math.sin(h) * 7,
             1.2,
             this.roverPos.z + Math.cos(h) * 7
         );
-        const fov = 52 + s * 0.8;
+        const fov = 56 + s * 1.1;
         if (Math.abs(this.camera.fov - fov) > 0.05) {
             this.camera.fov = fov;
             this.camera.updateProjectionMatrix();
