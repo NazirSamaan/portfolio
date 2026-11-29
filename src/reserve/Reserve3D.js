@@ -292,17 +292,18 @@ export default class Reserve3D {
             });
             register(0, 0, 1.0);
         } else if (id === 'sanctuary') {
-            // education: a schoolhouse, a stack of books, a graduation cap
-            add(new THREE.BoxGeometry(4, 2.4, 3), '#c9b98a', 0, 1.2, -3.4);
-            add(new THREE.ConeGeometry(3, 1.4, 4), '#8b5a2b', 0, 2.9, -3.4);
-            add(new THREE.BoxGeometry(1.2, 0.28, 0.9), '#2f6fb0', -1.3, 0.55, 1.6);
-            add(new THREE.BoxGeometry(1.1, 0.28, 0.8), '#d95d39', -0.9, 0.85, 1.6);
-            add(new THREE.BoxGeometry(1.3, 0.28, 0.9), '#2f9e6e', -1.1, 1.15, 1.6);
-            add(new THREE.BoxGeometry(1.8, 0.12, 1.8), '#1f3a2b', 1.6, 2.6, 1.6);
-            add(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 12), '#1f3a2b', 1.6, 2.3, 1.6);
-            register(0, -3.4, 2.2);
-            register(-1.1, 1.6, 1.0);
-            register(1.6, 1.6, 1.1);
+            // education: a schoolhouse, a book stack, a graduation cap on a stand
+            add(new THREE.BoxGeometry(4, 2.4, 3), '#c9b98a', 0, 1.2, -3.8);
+            add(new THREE.ConeGeometry(3, 1.4, 4), '#8b5a2b', 0, 2.9, -3.8);
+            add(new THREE.BoxGeometry(1.5, 0.3, 1.0), '#2f6fb0', 3.2, 0.15, -1.5);
+            add(new THREE.BoxGeometry(1.3, 0.3, 0.9), '#d95d39', 3.3, 0.45, -1.5);
+            add(new THREE.BoxGeometry(1.6, 0.3, 1.0), '#2f9e6e', 3.2, 0.75, -1.5);
+            add(new THREE.CylinderGeometry(0.12, 0.12, 2.4, 6), '#8b5a2b', -3, 1.2, 1);
+            add(new THREE.BoxGeometry(1.9, 0.12, 1.9), '#1f3a2b', -3, 2.5, 1);
+            add(new THREE.CylinderGeometry(0.5, 0.55, 0.45, 12), '#1f3a2b', -3, 2.2, 1);
+            register(0, -3.8, 2.2);
+            register(3.2, -1.5, 1.2);
+            register(-3, 1, 1.1);
         } else if (id === 'workshop') {
             // garage + server racks + stacked crates
             add(new THREE.BoxGeometry(4, 2.2, 3), '#b0bec5', 0, 1.1, -3.4);
