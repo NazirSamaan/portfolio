@@ -62,6 +62,7 @@ export default class Reserve3D {
         this.currentZone = null;
         this.zoneCooldown = 0;
         this.paused = true;
+        this.jumpQueued = false;
 
         this.props = [];
         this.particles = [];
@@ -628,6 +629,7 @@ export default class Reserve3D {
     _bindInput() {
         this._keydown = (e) => {
             this.keys.add(e.code);
+            if (e.code === 'Space') this.jumpQueued = true;
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
         };
         this._keyup = (e) => this.keys.delete(e.code);
@@ -731,6 +733,7 @@ export default class Reserve3D {
             this.joystick = null;
             this.input.steer = 0;
             this.input.throttle = 0;
+            this.jumpQueued = false;
         }
         this.clock.getDelta(); // drain the accumulated frame time
     }
@@ -812,13 +815,17 @@ export default class Reserve3D {
         }
         this.dustTimer = (this.dustTimer || 0) - dt;
 
-        // drive the rigid body toward the intended position
-        this.roverBody.velocity.set(
-            (this.roverPos.x - this.roverBody.position.x) / dt,
-            0,
-            (this.roverPos.z - this.roverBody.position.z) / dt
-        );
+        // drive the rigid body horizontally toward the intended position (leave Y to gravity/jump)
+        this.roverBody.velocity.x = (this.roverPos.x - this.roverBody.position.x) / dt;
+        this.roverBody.velocity.z = (this.roverPos.z - this.roverBody.position.z) / dt;
         this.roverBody.angularVelocity.set(0, 0, 0);
+
+        // spacebar jump (only when grounded)
+        if (this.jumpQueued && this.roverBody.position.y <= 0.55) {
+            this.roverBody.velocity.y = 9.5;
+            this.jumpQueued = false;
+            this._emit(this.roverPos.x, 0.2, this.roverPos.z, '#cbb07c', 6, 1.5);
+        }
 
         // zone proximity: open on entry, close on exit
         this.zoneCooldown -= dt;
@@ -841,15 +848,14 @@ export default class Reserve3D {
     }
 
     _syncRover(dt) {
-        this.roverBody.position.y = 0.45; // keep the collider on the ground
+        // read the body (no forced ground lock, so the jump works smoothly)
         this.roverPos.x = this.roverBody.position.x;
         this.roverPos.z = this.roverBody.position.z;
-        this.roverBody.quaternion.set(0, 0, 0, 1); // keep upright
 
-        this.rover.position.set(this.roverPos.x, 0, this.roverPos.z);
-        this.rover.rotation.y = this.roverHeading;
+        const lift = this.roverBody.position.y - 0.45; // 0 when grounded
         this.bodyBob += dt * Math.abs(this.roverSpeed) * 3;
-        this.rover.position.y = Math.abs(Math.sin(this.bodyBob)) * 0.05;
+        this.rover.position.set(this.roverPos.x, lift + Math.abs(Math.sin(this.bodyBob)) * 0.04, this.roverPos.z);
+        this.rover.rotation.y = this.roverHeading;
         const steer = this.input.steer;
         this.rover.rotation.z = -steer * 0.12 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
         this.wheels.forEach((w) => { w.rotation.x += this.roverSpeed * dt * 3; });
