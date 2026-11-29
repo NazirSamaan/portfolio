@@ -70,6 +70,12 @@ export default function Projects({ projects, github }) {
                                         {selected.features.map((f) => <li key={f}><Icon name="check" size={14} /> {f}</li>)}
                                     </ul>
                                 </div>
+                                {selected.outcome && (
+                                    <div className="info-block">
+                                        <h3>Outcome</h3>
+                                        <p>{selected.outcome}</p>
+                                    </div>
+                                )}
                                 <div className="info-block">
                                     <h3>Stack</h3>
                                     <span className="card-tags">
