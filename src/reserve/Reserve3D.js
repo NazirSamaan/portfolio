@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
 import { zones } from './reserveData';
 
 /* ============================================================
@@ -48,7 +49,9 @@ export default class Reserve3D {
         this.props = [];
         this.particles = [];
         this.ripples = [];
-        this.solids = [];
+        this.physicsWorld = null;
+        this.roverBody = null;
+        this.landmarkBodies = [];
 
         this._init();
         this._bindInput();
@@ -92,6 +95,22 @@ export default class Reserve3D {
         sun.shadow.camera.far = 160;
         sun.shadow.bias = -0.0005;
         this.scene.add(sun);
+
+        // ---- physics (cannon-es) ----
+        this.physicsWorld = new CANNON.World();
+        this.physicsWorld.gravity.set(0, -14, 0);
+        this.physicsWorld.broadphase = new CANNON.SAPBroadphase(this.physicsWorld);
+        this.physicsWorld.defaultContactMaterial.friction = 0.45;
+        this.physicsWorld.defaultContactMaterial.restitution = 0.15;
+        this.groundMat = new CANNON.Material('ground');
+        this.crateMat = new CANNON.Material('crate');
+        this.barrelMat = new CANNON.Material('barrel');
+        this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.crateMat, { friction: 0.6, restitution: 0.25 }));
+        this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.barrelMat, { friction: 0.3, restitution: 0.3 }));
+        const groundBody = new CANNON.Body({ mass: 0, material: this.groundMat, shape: new CANNON.Plane() });
+        groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+        groundBody.position.y = 0;
+        this.physicsWorld.addBody(groundBody);
 
         this._buildWorld();
         this._buildZones();
@@ -265,7 +284,10 @@ export default class Reserve3D {
             const h = group.rotation.y;
             const c = Math.cos(h);
             const s = Math.sin(h);
-            this.solids.push({ x: group.position.x + x * c + z * s, z: group.position.z - x * s + z * c, r });
+            const body = new CANNON.Body({ mass: 0, shape: new CANNON.Cylinder(r, r, 3, 8) });
+            body.position.set(group.position.x + x * c + z * s, 1.5, group.position.z - x * s + z * c);
+            this.physicsWorld.addBody(body);
+            this.landmarkBodies.push(body);
         };
 
         if (id === 'camp') {
@@ -335,6 +357,17 @@ export default class Reserve3D {
         this.roverSpeed = 0;
         this.bodyBob = 0;
 
+        // rounded bumper collider (vertical cylinder), driven by velocity each frame
+        this.roverBody = new CANNON.Body({
+            mass: 4,
+            shape: new CANNON.Cylinder(ROVER_RADIUS, ROVER_RADIUS, 0.9, 10),
+            position: new CANNON.Vec3(SPAWN[0], 0.45, SPAWN[1]),
+            angularDamping: 0.95,
+            linearDamping: 0.05
+        });
+        this.roverBody.fixedRotation = true;
+        this.physicsWorld.addBody(this.roverBody);
+
         const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 2.1), mat('#e07b39'));
         body.position.y = 0.55;
         body.castShadow = true;
@@ -345,57 +378,122 @@ export default class Reserve3D {
         cabin.castShadow = true;
         this.rover.add(cabin);
 
+        // solar panel roof on a frame
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 1.3), mat('#1b1b1b', { metalness: 0.5, roughness: 0.4 }));
+        frame.position.set(0, 1.55, -0.1);
+        this.rover.add(frame);
         const panel = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 1.2), mat('#1d3f8a', { metalness: 0.6, roughness: 0.25 }));
-        panel.position.set(0, 1.5, -0.1);
-        panel.rotation.x = -0.35;
+        panel.position.set(0, 1.6, -0.1);
         panel.castShadow = true;
         this.rover.add(panel);
 
+        // wheels: all spin, front two steer via their pivot groups
         this.wheels = [];
+        this.frontPivots = [];
         [[-0.8, -0.95], [0.8, -0.95], [-0.8, 0.95], [0.8, 0.95]].forEach(([x, z]) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(x, 0.34, z);
             const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 12), mat('#1b1b1b', { roughness: 0.6 }));
             wheel.rotation.z = Math.PI / 2;
-            wheel.position.set(x, 0.34, z);
             wheel.castShadow = true;
-            this.rover.add(wheel);
+            pivot.add(wheel);
+            this.rover.add(pivot);
             this.wheels.push(wheel);
+            if (z > 0) this.frontPivots.push(pivot);
         });
     }
 
     /* -------------------------------------------------------- props */
 
     _buildProps() {
-        const PROP = {
-            crate: { half: 0.55, mass: 1.6 },
-            barrel: { half: 0.5, mass: 1.3 },
-            cone: { half: 0.45, mass: 0.6 },
-            buoy: { half: 0.6, mass: 0.7 }
+        const mk = (geo, color, x, y, z, opts = {}) => {
+            const m = new THREE.Mesh(geo, mat(color, opts));
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            return m;
         };
+
+        // wooden crate: plank slats + cross-bracing
+        const crateMesh = () => {
+            const g = new THREE.Group();
+            g.add(mk(new THREE.BoxGeometry(0.8, 0.8, 0.8), '#8b5a2b', 0, 0, 0));
+            g.add(mk(new THREE.BoxGeometry(0.86, 0.14, 0.86), '#7a4a24', 0, 0.28, 0));
+            g.add(mk(new THREE.BoxGeometry(0.86, 0.14, 0.86), '#7a4a24', 0, -0.28, 0));
+            const brace = mk(new THREE.BoxGeometry(0.06, 0.72, 0.06), '#5d3a1a', 0.34, 0, 0.34);
+            brace.rotation.z = Math.PI / 4;
+            g.add(brace);
+            return g;
+        };
+
+        // data buoy / barrel: metallic ribs + glowing cyan sensor ring
+        const barrelMesh = (color) => {
+            const g = new THREE.Group();
+            g.add(mk(new THREE.CylinderGeometry(0.45, 0.45, 1, 12), color, 0, 0, 0, { metalness: 0.5, roughness: 0.35 }));
+            for (let i = -1; i <= 1; i++) {
+                g.add(mk(new THREE.TorusGeometry(0.45, 0.04, 6, 24), '#b0bec5', 0, i * 0.28, 0, { metalness: 0.7, roughness: 0.3 }));
+            }
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color: '#2ff3ff' }));
+            ring.position.y = -0.42;
+            g.add(ring);
+            return g;
+        };
+
+        // traffic cone with a reflective stripe
+        const coneMesh = () => {
+            const g = new THREE.Group();
+            g.add(mk(new THREE.ConeGeometry(0.45, 0.9, 10), '#f2c14e', 0, 0, 0));
+            g.add(mk(new THREE.TorusGeometry(0.42, 0.05, 6, 24), '#ffffff', 0, -0.2, 0));
+            return g;
+        };
+
+        // round data buoy with a glowing equatorial ring
+        const buoyMesh = () => {
+            const g = new THREE.Group();
+            g.add(mk(new THREE.SphereGeometry(0.55, 12, 10), '#ff7f50', 0, 0, 0));
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color: '#2ff3ff' }));
+            ring.rotation.x = Math.PI / 2;
+            g.add(ring);
+            return g;
+        };
+
         const defs = [
-            { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [6, 5], kind: 'crate' },
-            { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [7, 6], kind: 'crate' },
-            { geo: new THREE.CylinderGeometry(0.45, 0.45, 1, 10), color: '#2f6fb0', p: [-6, 6], kind: 'barrel' },
-            { geo: new THREE.CylinderGeometry(0.45, 0.45, 1, 10), color: '#d95d39', p: [12, -12], kind: 'barrel' },
-            { geo: new THREE.ConeGeometry(0.45, 0.9, 10), color: '#f2c14e', p: [-8, -8], kind: 'cone' },
-            { geo: new THREE.SphereGeometry(0.55, 10, 8), color: '#ff7f50', p: [22, 2], kind: 'buoy' },
-            { geo: new THREE.ConeGeometry(0.45, 0.9, 10), color: '#f2c14e', p: [4, -12], kind: 'cone' },
-            { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [-12, 12], kind: 'crate' }
+            { kind: 'crate', p: [6, 5], make: crateMesh },
+            { kind: 'crate', p: [7, 6], make: crateMesh },
+            { kind: 'barrel', p: [-6, 6], make: () => barrelMesh('#2f6fb0') },
+            { kind: 'barrel', p: [12, -12], make: () => barrelMesh('#d95d39') },
+            { kind: 'cone', p: [-8, -8], make: coneMesh },
+            { kind: 'buoy', p: [22, 2], make: buoyMesh },
+            { kind: 'cone', p: [4, -12], make: coneMesh },
+            { kind: 'crate', p: [-12, 12], make: crateMesh }
         ];
+
         defs.forEach((d) => {
-            const mesh = new THREE.Mesh(d.geo, mat(d.color));
-            mesh.position.set(d.p[0], d.geo.parameters.height ? d.geo.parameters.height / 2 : 0.4, d.p[1]);
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
+            const mesh = d.make();
+            mesh.position.set(d.p[0], 0, d.p[1]);
             this.world.add(mesh);
-            this.props.push({
-                mesh,
-                vel: new THREE.Vector3(),
-                spin: new THREE.Vector3(),
-                base: mesh.position.clone(),
-                half: PROP[d.kind].half,
-                mass: PROP[d.kind].mass,
-                kind: d.kind
-            });
+
+            let shape, mass, bodyY, matRef;
+            if (d.kind === 'crate') {
+                shape = new CANNON.Box(new CANNON.Vec3(0.4, 0.4, 0.4));
+                mass = 2.5; bodyY = 0.4; matRef = this.crateMat;
+            } else if (d.kind === 'barrel') {
+                shape = new CANNON.Cylinder(0.45, 0.45, 1, 12);
+                mass = 1.8; bodyY = 0.5; matRef = this.barrelMat;
+            } else if (d.kind === 'cone') {
+                shape = new CANNON.Cylinder(0.15, 0.45, 0.9, 12);
+                mass = 0.6; bodyY = 0.45; matRef = this.barrelMat;
+            } else {
+                shape = new CANNON.Sphere(0.55);
+                mass = 0.7; bodyY = 0.55; matRef = this.barrelMat;
+            }
+
+            const body = new CANNON.Body({ mass, shape, material: matRef, position: new CANNON.Vec3(d.p[0], bodyY, d.p[1]) });
+            body.angularDamping = d.kind === 'crate' ? 0.5 : (d.kind === 'barrel' ? 0.35 : 0.5);
+            body.linearDamping = d.kind === 'barrel' ? 0.45 : 0.08;
+            this.physicsWorld.addBody(body);
+
+            this.props.push({ mesh, body, kind: d.kind });
         });
     }
 
@@ -525,6 +623,10 @@ export default class Reserve3D {
         this.roverHeading = z.heading;
         this.roverSpeed = 0;
         this.input.driveTarget = null;
+        if (this.roverBody) {
+            this.roverBody.position.set(z.position[0], 0.45, z.position[1]);
+            this.roverBody.velocity.set(0, 0, 0);
+        }
         this._emit(z.position[0], 0.4, z.position[1], '#dff7ff', 20, 4);
         this._spawnRipple(z.position[0], z.position[1]);
         this._snapCamera = 1;
@@ -536,8 +638,10 @@ export default class Reserve3D {
         const dt = Math.min(this.clock.getDelta(), 1 / 30);
         if (!this.paused) {
             this._readInput();
-            this._updateRover(dt);
-            this._updateProps(dt);
+            this._controlRover(dt);
+            this.physicsWorld.step(1 / 60, dt, 3);
+            this._syncRover(dt);
+            this._syncProps();
             this._updateParticles(dt);
             this._updateZones(dt);
             this._updateWater(dt);
@@ -557,8 +661,12 @@ export default class Reserve3D {
         this.clock.getDelta(); // drain the accumulated frame time
     }
 
-    _updateRover(dt) {
+    _controlRover(dt) {
         const { steer, throttle } = this.input;
+
+        // start from the physics body's actual position
+        this.roverPos.x = this.roverBody.position.x;
+        this.roverPos.z = this.roverBody.position.z;
 
         // tap-to-drive: steer toward the tapped point
         if (this.input.driveTarget && !this.joystick) {
@@ -623,51 +731,13 @@ export default class Reserve3D {
         }
         this.dustTimer = (this.dustTimer || 0) - dt;
 
-        // knockable props: solid but pushable — momentum transfers naturally
-        this.props.forEach((pr) => {
-            const p = pr.mesh.position;
-            const dx = this.roverPos.x - p.x;
-            const dz = this.roverPos.z - p.z;
-            const d = Math.hypot(dx, dz);
-            const min = pr.half + ROVER_RADIUS;
-            if (d < min && d > 0.001) {
-                const nx = dx / d;
-                const nz = dz / d;
-                const overlap = min - d;
-                this.roverPos.x += nx * overlap;
-                this.roverPos.z += nz * overlap;
-                const kick = Math.max(Math.abs(this.roverSpeed), 3) * 1.1 / pr.mass;
-                pr.vel.x += nx * kick;
-                pr.vel.z += nz * kick;
-                pr.spin.x += -nz * 5;
-                pr.spin.y += nx * 5;
-                this.roverSpeed *= 0.75;
-                this._emit(p.x, 0.5, p.z, '#cbb07c', 4, 2);
-            }
-        });
-
-        // landmark buildings: fully solid
-        this.solids.forEach((ob) => {
-            const dx = this.roverPos.x - ob.x;
-            const dz = this.roverPos.z - ob.z;
-            const d = Math.hypot(dx, dz);
-            const min = ob.r + ROVER_RADIUS;
-            if (d < min && d > 0.0001) {
-                const nx = dx / d;
-                const nz = dz / d;
-                this.roverPos.x = ob.x + nx * min;
-                this.roverPos.z = ob.z + nz * min;
-                this.roverSpeed *= 0.5;
-            }
-        });
-
-        // apply transform
-        this.rover.position.set(this.roverPos.x, 0, this.roverPos.z);
-        this.rover.rotation.y = this.roverHeading;
-        this.bodyBob += dt * Math.abs(this.roverSpeed) * 3;
-        this.rover.position.y = Math.abs(Math.sin(this.bodyBob)) * 0.05;
-        this.rover.rotation.z = -steer * 0.1 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
-        this.wheels.forEach((w) => { w.rotation.x += this.roverSpeed * dt * 3; });
+        // drive the rigid body toward the intended position
+        this.roverBody.velocity.set(
+            (this.roverPos.x - this.roverBody.position.x) / dt,
+            0,
+            (this.roverPos.z - this.roverBody.position.z) / dt
+        );
+        this.roverBody.angularVelocity.set(0, 0, 0);
 
         // zone proximity: open on entry, close on exit
         this.zoneCooldown -= dt;
@@ -689,6 +759,21 @@ export default class Reserve3D {
         }
     }
 
+    _syncRover(dt) {
+        this.roverPos.x = this.roverBody.position.x;
+        this.roverPos.z = this.roverBody.position.z;
+        this.roverBody.quaternion.set(0, 0, 0, 1); // keep upright
+
+        this.rover.position.set(this.roverPos.x, 0, this.roverPos.z);
+        this.rover.rotation.y = this.roverHeading;
+        this.bodyBob += dt * Math.abs(this.roverSpeed) * 3;
+        this.rover.position.y = Math.abs(Math.sin(this.bodyBob)) * 0.05;
+        const steer = this.input.steer;
+        this.rover.rotation.z = -steer * 0.12 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
+        this.wheels.forEach((w) => { w.rotation.x += this.roverSpeed * dt * 3; });
+        this.frontPivots.forEach((p) => { p.rotation.y = -steer * 0.45; });
+    }
+
     _inRiver() {
         const { x, z } = this.roverPos;
         const between = (v, a, b) => v >= Math.min(a, b) - 1 && v <= Math.max(a, b) + 1;
@@ -696,18 +781,10 @@ export default class Reserve3D {
                (between(x, -2, 8) && between(z, -16, -24));
     }
 
-    _updateProps(dt) {
+    _syncProps() {
         this.props.forEach((pr) => {
-            if (pr.vel.lengthSq() > 0.0004) {
-                pr.mesh.position.addScaledVector(pr.vel, dt);
-                pr.mesh.rotation.x += pr.spin.x * dt;
-                pr.mesh.rotation.y += pr.spin.y * dt;
-                pr.vel.multiplyScalar(Math.pow(0.86, dt * 60));
-                if (Math.hypot(pr.vel.x, pr.vel.z) < 0.05) { pr.vel.set(0, 0, 0); pr.spin.set(0, 0, 0); }
-                const r = Math.hypot(pr.mesh.position.x, pr.mesh.position.z);
-                if (r > ISLAND_RADIUS - 1) { pr.vel.multiplyScalar(0.3); pr.mesh.position.multiplyScalar((ISLAND_RADIUS - 1) / r); }
-                pr.mesh.position.y = pr.base.y;
-            }
+            pr.mesh.position.copy(pr.body.position);
+            pr.mesh.quaternion.copy(pr.body.quaternion);
         });
     }
 
