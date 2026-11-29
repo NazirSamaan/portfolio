@@ -1,0 +1,492 @@
+/* ===============================================================
+   Playground — a small draggable stage, styled with the site's
+   existing theme tokens so it works in both light and dark.
+   =============================================================== */
+
+.pg-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+}
+
+.pg-head .section-heading {
+    margin-bottom: 0;
+}
+
+.pg-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.pg-ghost {
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    transition: color .18s ease, border-color .18s ease;
+}
+
+.pg-ghost:hover {
+    color: var(--text);
+    border-color: var(--cyan);
+}
+
+.pg-fidget {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 17px;
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+.pg-fidget svg {
+    color: var(--cyan);
+    transition: transform .45s cubic-bezier(.2, .8, .2, 1);
+}
+
+.pg-fidget:hover {
+    border-color: var(--cyan);
+}
+
+.pg-fidget[aria-pressed="true"] {
+    background: var(--button-bg);
+    border-color: var(--button-bg);
+    color: var(--button-text);
+}
+
+.pg-fidget[aria-pressed="true"] svg {
+    color: var(--button-text);
+    transform: rotate(90deg);
+}
+
+.pg-ghost:focus-visible,
+.pg-fidget:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+}
+
+/* ---------------- the stage ---------------- */
+
+.pg-stage {
+    position: relative;
+    height: clamp(420px, 46vw, 560px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    background-color: var(--panel2);
+    background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--border) 62%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--border) 62%, transparent) 1px, transparent 1px);
+    background-size: 64px 64px;
+    isolation: isolate;
+}
+
+.pg-obj {
+    position: absolute;
+    left: var(--l, 0%);
+    top: var(--t, 0%);
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(var(--r, 0deg));
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    will-change: transform;
+}
+
+.pg-obj:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 4px;
+}
+
+.pg-dragging {
+    cursor: grabbing;
+    transition: none !important;
+}
+
+.pg-settling {
+    transition: transform .6s cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------------- the code window ---------------- */
+
+.pg-window {
+    width: min(420px, 44%);
+    z-index: 4;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 26px 54px -30px rgba(0, 0, 0, .55);
+    overflow: hidden;
+}
+
+.pg-titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+}
+
+.pg-dots {
+    display: flex;
+    gap: 5px;
+}
+
+.pg-dots i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ff5f57;
+}
+
+.pg-dots i:nth-child(2) { background: #febc2e; }
+.pg-dots i:nth-child(3) { background: #28c840; }
+
+.pg-url {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.pg-code {
+    margin: 0;
+    padding: 15px 18px 17px;
+    font-family: 'Space Grotesk', ui-monospace, 'SFMono-Regular', monospace;
+    font-size: 11.5px;
+    line-height: 1.95;
+    color: var(--muted);
+    overflow: auto;
+}
+
+.pg-line {
+    display: block;
+}
+
+.pg-code .k { color: var(--cyan); }
+.pg-code .s { color: var(--text); }
+.pg-code .c { color: color-mix(in srgb, var(--muted) 62%, transparent); }
+
+/* ---------------- quick links widget ---------------- */
+
+.pg-widget {
+    width: min(330px, 35%);
+    z-index: 5;
+    padding: 14px 12px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 22px 44px -28px rgba(0, 0, 0, .5);
+}
+
+.pg-widget-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.pg-widget-head em {
+    font-style: normal;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--panel2);
+    font-size: 10px;
+    letter-spacing: 0;
+}
+
+.pg-widget ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pg-widget a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 42px;
+    padding: 0 9px;
+    border-radius: 9px;
+    font-size: 13px;
+    transition: background .16s ease;
+}
+
+.pg-widget a:hover {
+    background: var(--panel2);
+}
+
+.pg-widget a i {
+    font-style: normal;
+    font-size: 10px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--cyan);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity .18s ease, transform .18s ease;
+}
+
+.pg-widget a:hover i,
+.pg-widget a:focus-visible i {
+    opacity: 1;
+    transform: none;
+}
+
+/* ---------------- dock ---------------- */
+
+.pg-dock {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px;
+    z-index: 4;
+    border-radius: 15px;
+    background: #1b1b1d;
+    border: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: 0 22px 40px -20px rgba(0, 0, 0, .65);
+}
+
+.pg-dock a {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .1);
+    color: #f2f1ef;
+    transition: background .18s ease, transform .18s ease;
+}
+
+.pg-dock a:hover {
+    background: rgba(255, 255, 255, .22);
+    transform: translateY(-3px);
+}
+
+.pg-dock svg {
+    width: 19px;
+    height: 19px;
+}
+
+/* ---------------- halftone faces ---------------- */
+
+.pg-face {
+    width: var(--s, 140px);
+    height: var(--s, 140px);
+    z-index: 3;
+    border-radius: 50%;
+    transform:
+        translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)))
+        rotate(var(--r, 0deg));
+    background:
+        radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 44%),
+        radial-gradient(circle at 62% 72%, var(--c1), var(--c2) 58%, var(--c3));
+    box-shadow:
+        inset -10px -14px 30px rgba(0, 0, 0, .3),
+        inset 6px 8px 20px rgba(255, 255, 255, .3),
+        0 24px 40px -18px rgba(0, 0, 0, .55);
+}
+
+/* the halftone screen, denser toward the rim */
+.pg-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-image: radial-gradient(circle, rgba(24, 10, 6, .38) 1.4px, transparent 1.7px);
+    background-size: 6.5px 6.5px;
+    -webkit-mask-image: radial-gradient(circle at 34% 28%, rgba(0, 0, 0, .12) 18%, #000 78%);
+    mask-image: radial-gradient(circle at 34% 28%, rgba(0, 0, 0, .12) 18%, #000 78%);
+    mix-blend-mode: multiply;
+    opacity: .85;
+    pointer-events: none;
+}
+
+.pg-eyes {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+}
+
+.pg-eyes i {
+    position: absolute;
+    background: #17110c;
+}
+
+.pg-eyes .e1 {
+    left: 30%;
+    top: 34%;
+    width: 9%;
+    height: 13%;
+    min-width: 8px;
+    min-height: 10px;
+    border-radius: 50%;
+}
+
+.pg-eyes .e2 {
+    right: 30%;
+    top: 34%;
+    width: 9%;
+    height: 13%;
+    min-width: 8px;
+    min-height: 10px;
+    border-radius: 50%;
+}
+
+.pg-eyes .m {
+    left: 50%;
+    top: 57%;
+    transform: translateX(-50%);
+    width: 16%;
+    height: 8%;
+    min-width: 12px;
+    min-height: 7px;
+    border-radius: 0 0 999px 999px;
+}
+
+/* ---------------- motion ---------------- */
+
+@keyframes pg-bob {
+    0%, 100% {
+        transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)))
+                   rotate(var(--r, 0deg)) translateY(-9px);
+    }
+    50% {
+        transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)))
+                   rotate(var(--r, 0deg)) translateY(9px);
+    }
+}
+
+@keyframes pg-sway {
+    0%, 100% { transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(calc(var(--r, 0deg) - 1.1deg)); }
+    50%      { transform: translate(var(--dx, 0px), var(--dy, 0px)) rotate(calc(var(--r, 0deg) + 1.1deg)); }
+}
+
+@keyframes pg-boing {
+    0%   { scale: 1; }
+    30%  { scale: .9 .88; }
+    55%  { scale: 1.06 1.1; }
+    75%  { scale: .97 1.02; }
+    100% { scale: 1; }
+}
+
+.pg-stage.is-fidget .pg-face {
+    animation: pg-bob 4.6s cubic-bezier(.2, .8, .2, 1) infinite;
+    animation-delay: var(--delay, 0s);
+}
+
+.pg-stage.is-fidget .pg-window,
+.pg-stage.is-fidget .pg-widget,
+.pg-stage.is-fidget .pg-dock {
+    animation: pg-sway 8.5s ease-in-out infinite;
+    animation-delay: var(--delay, 0s);
+}
+
+.pg-stage.is-fidget .pg-widget { animation-direction: reverse; }
+
+.pg-stage.is-fidget .pg-face:hover {
+    animation-play-state: paused;
+}
+
+.pg-boing {
+    animation: pg-boing .55s cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ---------------- small screens: a calm column ---------------- */
+
+@media (max-width: 860px) {
+    .pg-head {
+        gap: 16px;
+    }
+
+    .pg-controls {
+        width: 100%;
+    }
+
+    .pg-stage {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+        height: auto;
+        padding: 20px;
+        overflow: visible;
+        background-size: 48px 48px;
+    }
+
+    .pg-obj {
+        position: static;
+        transform: none !important;
+        max-width: 100%;
+        cursor: default;
+    }
+
+    .pg-window,
+    .pg-widget {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .pg-dock {
+        flex: 0 0 auto;
+    }
+
+    .pg-face {
+        flex: 0 0 auto;
+        width: 74px;
+        height: 74px;
+    }
+
+    .pg-widget a i {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pg-stage.is-fidget .pg-face,
+    .pg-stage.is-fidget .pg-window,
+    .pg-stage.is-fidget .pg-widget,
+    .pg-stage.is-fidget .pg-dock,
+    .pg-boing {
+        animation: none !important;
+    }
+
+    .pg-settling {
+        transition: none !important;
+    }
+}
