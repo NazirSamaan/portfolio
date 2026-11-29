@@ -1,4 +1,5 @@
-/* Content for the 5 reserve zones. Rendered into the glass side-panels. */
+/* Content for the 5 reserve zones. Rendered into the glass side-panels.
+   Each project is a full detail object so it can open a project view. */
 
 export const profile = {
     name: 'Muhammad Nazir Bin Samaan',
@@ -44,12 +45,48 @@ export const zones = [
         ],
         stack: ['Python', 'SQL', 'Power BI', 'Power Query', 'Process Mining', 'Machine Learning', 'Big Data Analytics'],
         projects: [
-            ['Power BI & Excel dashboards', 'Sales, KPI and business-intelligence reporting with Power BI, Power Query and Excel.'],
-            ['Teen phone addiction analysis', 'Explored how screen time tracks against sleep and mood, then charted it into a readable dashboard.'],
-            ['Process mining analysis', 'Turned event logs into process maps to find where workflows stall (Celonis / ProM).'],
-            ['Customer segmentation', 'Clustered customers from purchasing data with Python and visualised each segment.'],
-            ['EcoSense', 'An AI utility/OCR tracker for reading and logging meter readings.'],
-            ['Algorithmic trading & analytics', 'Systems that pull market data, backtest signals, and surface the numbers that matter.']
+            {
+                title: 'Power BI & Excel dashboards',
+                description: 'Interactive sales and KPI reporting built in Power BI, with Power Query and Excel handling the data prep.',
+                features: ['KPI and sales dashboards', 'Power Query data cleaning', 'Automated refresh pipelines'],
+                stack: ['Power BI', 'Power Query', 'Excel', 'SQL'],
+                outcome: 'Gave the team dashboards they could read without a training session.'
+            },
+            {
+                title: 'Teen phone addiction analysis',
+                description: 'Exploratory analysis of how screen time tracks against sleep, mood and school habits.',
+                features: ['Screen-time trend charts', 'Usage vs. wellbeing comparisons', 'Dashboard for non-technical readers'],
+                stack: ['Python', 'pandas', 'Power BI'],
+                outcome: 'Turned a raw survey dataset into a readable dashboard.'
+            },
+            {
+                title: 'Process mining analysis',
+                description: 'Event logs turned into process maps to show where a workflow slows down or repeats.',
+                features: ['Event-log process mapping', 'Bottleneck detection', 'Throughput comparison across paths'],
+                stack: ['Celonis', 'ProM'],
+                outcome: 'Made bottlenecks visible without reading raw logs.'
+            },
+            {
+                title: 'Customer segmentation',
+                description: 'Clustered customers from purchasing data and visualised each segment.',
+                features: ['Customer clustering', 'Segment visualisation', 'Per-segment profiles'],
+                stack: ['Python', 'scikit-learn'],
+                outcome: 'Gave marketing a starting point instead of a wall of numbers.'
+            },
+            {
+                title: 'EcoSense',
+                description: 'An AI utility/OCR tracker for reading and logging meter readings.',
+                features: ['OCR meter reading', 'AI-assisted logging', 'Usage tracking'],
+                stack: ['Python', 'OCR', 'AI'],
+                outcome: 'Automated meter reading and logging.'
+            },
+            {
+                title: 'Algorithmic trading & analytics',
+                description: 'Systems that pull market data, backtest signals, and surface the numbers that matter.',
+                features: ['Market data pipelines', 'Signal backtesting', 'Reporting'],
+                stack: ['Python', 'pandas'],
+                outcome: 'Surfaced the signals that matter without the noise.'
+            }
         ]
     },
     {
@@ -65,8 +102,20 @@ export const zones = [
         ],
         stack: ['Flutter', 'PHP', 'MySQL', 'ESP32-CAM', 'Edge Impulse'],
         projects: [
-            ['Brunei Go Online Apps', 'A Flutter mobile app + PHP/MySQL web portal for logging GPS wildlife sightings in the field.'],
-            ['ESP32-CAM & Edge Impulse', 'Solar-powered camera-trap prototypes and on-device inference for wildlife detection.']
+            {
+                title: 'Brunei Go Online Apps (Wildlife)',
+                description: 'Capstone with the Forestry Department (Wildlife Division): a Flutter mobile app plus a PHP/MySQL web portal for logging GPS wildlife sightings in the field.',
+                features: ['GPS wildlife sighting logging', 'Flutter mobile app', 'PHP/MySQL admin portal'],
+                stack: ['Flutter', 'PHP', 'MySQL'],
+                outcome: 'Field teams log sightings from their phones instead of paper.'
+            },
+            {
+                title: 'ESP32-CAM & Edge Impulse',
+                description: 'Solar-powered camera-trap prototypes with on-device inference for wildlife detection.',
+                features: ['Solar-powered camera traps', 'On-device inference', 'Wildlife detection'],
+                stack: ['ESP32-CAM', 'Edge Impulse'],
+                outcome: 'Prototype wildlife-detection camera traps.'
+            }
         ]
     },
     {
@@ -82,8 +131,20 @@ export const zones = [
         ],
         stack: ['React', 'React Native', 'Flutter', 'PHP', 'MySQL', 'JavaScript'],
         projects: [
-            ['IT infrastructure', 'Hands-on setup, maintenance and troubleshooting experience at Jabatan Bandaran.'],
-            ['Full-stack builds', 'Web and mobile apps shipped end to end, from schema to UI.']
+            {
+                title: 'Full-stack builds',
+                description: 'Web and mobile apps shipped end to end, from database schema to UI.',
+                features: ['Web & mobile apps', 'Schema-to-UI delivery', 'Responsive interfaces'],
+                stack: ['React', 'React Native', 'Flutter', 'PHP', 'MySQL', 'JavaScript'],
+                outcome: 'Shipped working products end to end.'
+            },
+            {
+                title: 'IT infrastructure',
+                description: 'Hands-on setup, maintenance and troubleshooting of hardware, software and networks.',
+                features: ['Hardware & software setup', 'Network troubleshooting', 'Asset tracking'],
+                stack: ['Windows', 'Networking', 'Excel'],
+                outcome: 'Kept the office running at Jabatan Bandaran.'
+            }
         ]
     },
     {
@@ -94,8 +155,7 @@ export const zones = [
         subtitle: 'Credentials & contact',
         position: [-14, -10],
         heading: Math.PI * 1.2,
-        body: ['The finish line — and the fastest ways to reach me.']
-        ,
+        body: ['The finish line — and the fastest ways to reach me.'],
         credentials: ['Microsoft PL-900', 'IOSH Managing Safely', 'AITI Coding.bn'],
         links: [
             ['GitHub', 'https://github.com/NazirSamaan'],

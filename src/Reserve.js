@@ -13,13 +13,17 @@ export default function Reserve() {
     const [zoneId, setZoneId] = useState(null);
     const [webglError, setWebglError] = useState(false);
     const [menuOpen, setMenuOpen] = useState(true);
+    const [selectedProject, setSelectedProject] = useState(null);
 
     useEffect(() => {
         let engine = null;
         try {
             engine = new Reserve3D(mountRef.current, {
                 onZone: (id) => setZoneId(id),
-                onZoneExit: (id) => setZoneId((cur) => (cur === id ? null : cur))
+                onZoneExit: (id) => {
+                    setZoneId((cur) => (cur === id ? null : cur));
+                    setSelectedProject(null);
+                }
             });
             engineRef.current = engine;
         } catch (err) {
@@ -66,7 +70,7 @@ export default function Reserve() {
     }, []);
 
     const zone = zones.find((z) => z.id === zoneId);
-    const close = () => setZoneId(null);
+    const close = () => { setZoneId(null); setSelectedProject(null); };
 
     const pause = () => {
         engineRef.current?.setPaused(true);
@@ -183,7 +187,15 @@ export default function Reserve() {
                     {zone.stack && <div className="panel-stack">{zone.stack.map((s) => <span key={s}>{s}</span>)}</div>}
                     {zone.projects && (
                         <ul className="panel-projects">
-                            {zone.projects.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}
+                            {zone.projects.map((p) => (
+                                <li key={p.title}>
+                                    <button type="button" className="project-open" onClick={() => setSelectedProject({ ...p, zone: zone.title })}>
+                                        <b>{p.title}</b>
+                                        <span>{p.description}</span>
+                                        <em>view details ↗</em>
+                                    </button>
+                                </li>
+                            ))}
                         </ul>
                     )}
                     {zone.credentials && (
@@ -197,6 +209,35 @@ export default function Reserve() {
                         </div>
                     )}
                 </aside>
+            )}
+
+            {selectedProject && (
+                <div className="detail-backdrop" onClick={() => setSelectedProject(null)}>
+                    <div className="project-detail" role="dialog" aria-modal="true" aria-label={selectedProject.title} onClick={(e) => e.stopPropagation()}>
+                        <button type="button" className="detail-close" onClick={() => setSelectedProject(null)} aria-label="Close project details">×</button>
+                        <span className="detail-zone">{selectedProject.zone}</span>
+                        <h2>{selectedProject.title}</h2>
+                        <p className="detail-desc">{selectedProject.description}</p>
+                        {selectedProject.features && (
+                            <div className="detail-block">
+                                <h3>What I built</h3>
+                                <ul className="detail-list">{selectedProject.features.map((f) => <li key={f}>{f}</li>)}</ul>
+                            </div>
+                        )}
+                        {selectedProject.outcome && (
+                            <div className="detail-block">
+                                <h3>Outcome</h3>
+                                <p>{selectedProject.outcome}</p>
+                            </div>
+                        )}
+                        {selectedProject.stack && (
+                            <div className="detail-block">
+                                <h3>Stack</h3>
+                                <div className="panel-stack">{selectedProject.stack.map((s) => <span key={s}>{s}</span>)}</div>
+                            </div>
+                        )}
+                    </div>
+                </div>
             )}
 
             <div className="reserve-joystick"
