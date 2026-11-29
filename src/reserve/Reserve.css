@@ -271,14 +271,17 @@
     position: absolute;
     top: 14px;
     right: 58px;
-    width: 34px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     height: 34px;
+    padding: 0 12px;
     border: 1px solid rgba(20, 37, 27, .18);
-    border-radius: 50%;
-    background: rgba(255, 255, 255, .7);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .78);
     color: #14251b;
-    font-size: 16px;
-    line-height: 1;
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
 }
 .detail-max:hover { background: #fff; }

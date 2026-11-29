@@ -238,7 +238,14 @@ export default function Reserve() {
             {selectedProject && (
                 <div className={`detail-backdrop${maximized ? ' maximized' : ''}`} onClick={() => { setSelectedProject(null); setMaximized(false); }}>
                     <div className={`project-detail${maximized ? ' maximized' : ''}`} role="dialog" aria-modal="true" aria-label={selectedProject.title} onClick={(e) => e.stopPropagation()}>
-                        <button type="button" className="detail-max" onClick={() => setMaximized((m) => !m)} aria-label={maximized ? 'Restore size' : 'Maximize'}>{maximized ? '⤡' : '⤢'}</button>
+                        <button type="button" className="detail-max" onClick={() => setMaximized((m) => !m)} aria-label={maximized ? 'Restore size' : 'Maximize'}>
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                {maximized
+                                    ? <path d="M9 4v3H6M15 4v3h3M9 20v-3H6M15 20v-3h3" />
+                                    : <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />}
+                            </svg>
+                            {maximized ? 'Restore' : 'Maximize'}
+                        </button>
                         <button type="button" className="detail-close" onClick={() => { setSelectedProject(null); setMaximized(false); }} aria-label="Close project details">×</button>
                         <span className="detail-zone">{selectedProject.zone}</span>
                         <h2>{selectedProject.title}</h2>
