@@ -1,0 +1,700 @@
+import * as THREE from 'three';
+import { zones } from './reserveData';
+
+/* ============================================================
+   Reserve3D — an imperative Three.js scene for the "Bornean
+   Rainforest & Tech Research Reserve" diorama.
+
+   Responsibilities (each in its own clearly-marked section):
+     scene  : renderer, camera, lighting, sky/fog, water
+     world  : island terrain, boardwalks, rivers, foliage (instanced)
+     zones  : five landmarks + glowing pressure pads
+     rover  : the solar rover + lightweight arcade physics
+     props  : knockable crates / barrels / buoys / cones
+     fx     : dust + water-splash particles, ripple rings
+     input  : keyboard, joystick, tap-to-drive
+     loop   : fixed update + render
+   ============================================================ */
+
+const ISLAND_RADIUS = 34;
+const MAX_SPEED = 11;
+const ACCEL = 16;
+const TURN = 2.6;
+const ROVER_RADIUS = 1.05;
+
+const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
+    color, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0.05,
+    flatShading: true, ...opts
+});
+
+export default class Reserve3D {
+    constructor(container, { onZone, onReady } = {}) {
+        this.container = container;
+        this.onZone = onZone || (() => {});
+        this.onReady = onReady || (() => {});
+
+        this.clock = new THREE.Clock();
+        this.input = { steer: 0, throttle: 0, driveTarget: null };
+        this.keys = new Set();
+        this.currentZone = null;
+        this.zoneCooldown = 0;
+
+        this.props = [];
+        this.particles = [];
+        this.ripples = [];
+
+        this._init();
+        this._bindInput();
+        this._bindResize();
+
+        this.renderer.setAnimationLoop(this._tick);
+        this.onReady();
+    }
+
+    /* -------------------------------------------------------- scene */
+
+    _init() {
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color('#cfe7d6');
+        this.scene.fog = new THREE.Fog('#cfe7d6', 60, 170);
+
+        const w = this.container.clientWidth || 1;
+        const h = this.container.clientHeight || 1;
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.setSize(w, h);
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.container.appendChild(this.renderer.domElement);
+
+        this.camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 400);
+
+        // warm tropical daylight: hemisphere fill + a single key sun
+        this.scene.add(new THREE.HemisphereLight('#ffffff', '#1d3a26', 1.15));
+        const sun = new THREE.DirectionalLight('#fff1dc', 2.6);
+        sun.position.set(34, 58, 26);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.camera.left = -60;
+        sun.shadow.camera.right = 60;
+        sun.shadow.camera.top = 60;
+        sun.shadow.camera.bottom = -60;
+        sun.shadow.camera.near = 5;
+        sun.shadow.camera.far = 160;
+        sun.shadow.bias = -0.0005;
+        this.scene.add(sun);
+
+        this._buildWorld();
+        this._buildZones();
+        this._buildRover();
+        this._buildProps();
+        this._buildParticles();
+    }
+
+    /* -------------------------------------------------------- world */
+
+    _buildWorld() {
+        this.world = new THREE.Group();
+        this.scene.add(this.world);
+
+        // the island — a low-poly faceted cylinder
+        const island = new THREE.Mesh(
+            new THREE.CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 4, 2.2, 7),
+            mat('#4caf50')
+        );
+        island.position.y = -1.1;
+        island.receiveShadow = true;
+        this.world.add(island);
+
+        // a sandy cap so the play area reads warmer
+        const cap = new THREE.Mesh(
+            new THREE.CylinderGeometry(ISLAND_RADIUS - 0.4, ISLAND_RADIUS, 0.12, 7),
+            mat('#c8b98a')
+        );
+        cap.position.y = 0.05;
+        cap.receiveShadow = true;
+        this.world.add(cap);
+
+        // the surrounding river
+        this.water = new THREE.Mesh(
+            new THREE.PlaneGeometry(220, 220),
+            new THREE.MeshStandardMaterial({ color: '#2f7fb8', roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.85 })
+        );
+        this.water.rotation.x = -Math.PI / 2;
+        this.water.position.y = -1.3;
+        this.world.add(this.water);
+
+        // a shallow river crossing (visually a darker strip across the path)
+        this._addRiverStrip([16, 4], [24, 8]);
+        this._addRiverStrip([-2, -16], [8, -24]);
+
+        // boardwalk planks connecting the zones in order
+        this._buildBoardwalk();
+
+        // foliage ring (instanced trunks + canopies)
+        this._buildFoliage();
+    }
+
+    _addRiverStrip(a, b) {
+        const dir = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]);
+        const len = dir.length();
+        const strip = new THREE.Mesh(
+            new THREE.BoxGeometry(len, 0.16, 6),
+            mat('#3a8cc4', { roughness: 0.35, transparent: true, opacity: 0.9 })
+        );
+        strip.position.set((a[0] + b[0]) / 2, -0.5, (a[1] + b[1]) / 2);
+        strip.rotation.y = Math.atan2(dir.x, dir.z);
+        this.world.add(strip);
+    }
+
+    _buildBoardwalk() {
+        const pts = zones.map((z) => new THREE.Vector3(z.position[0], 0.1, z.position[1]));
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            const dir = b.clone().sub(a);
+            const len = dir.length();
+            const n = Math.max(1, Math.round(len / 2.6));
+            for (let j = 0; j < n; j++) {
+                const plank = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.6), mat('#8b5a2b'));
+                plank.position.copy(a).addScaledVector(dir, (j + 0.5) / n);
+                plank.position.y = 0.08;
+                plank.rotation.y = Math.atan2(dir.x, dir.z);
+                plank.receiveShadow = true;
+                this.world.add(plank);
+            }
+        }
+    }
+
+    _buildFoliage() {
+        const treeCount = 110;
+        const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1.6, 5), mat('#6b4a2a'), treeCount);
+        const canopies = new THREE.InstancedMesh(new THREE.ConeGeometry(1.05, 2.6, 6), mat('#2f9e5f'), treeCount);
+        trunks.castShadow = true;
+        canopies.castShadow = true;
+
+        const s = new THREE.Vector3();
+        const p = new THREE.Vector3();
+        const dummy = new THREE.Object3D();
+
+        let placed = 0;
+        let guard = 0;
+        while (placed < treeCount && guard < treeCount * 6) {
+            guard++;
+            const ang = Math.random() * Math.PI * 2;
+            const r = 22 + Math.random() * (ISLAND_RADIUS - 24);
+            p.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+
+            // keep the boardwalk path clear
+            if (zones.some((z) => Math.hypot(p.x - z.position[0], p.z - z.position[1]) < 5)) continue;
+
+            const sc = 0.8 + Math.random() * 1.2;
+            p.y = -1.0;
+            s.set(sc, sc, sc);
+            dummy.position.copy(p);
+            dummy.rotation.y = Math.random() * Math.PI * 2;
+            dummy.scale.copy(s);
+            dummy.updateMatrix();
+            trunks.setMatrixAt(placed, dummy.matrix);
+
+            p.y = 0.8 * sc;
+            dummy.position.copy(p);
+            dummy.rotation.y = Math.random() * Math.PI * 2;
+            dummy.scale.copy(s);
+            dummy.updateMatrix();
+            canopies.setMatrixAt(placed, dummy.matrix);
+            placed++;
+        }
+        trunks.instanceMatrix.needsUpdate = true;
+        canopies.instanceMatrix.needsUpdate = true;
+        this.world.add(trunks, canopies);
+    }
+
+    /* -------------------------------------------------------- zones */
+
+    _buildZones() {
+        this.zoneRefs = zones.map((z) => {
+            const group = new THREE.Group();
+            group.position.set(z.position[0], 0, z.position[1]);
+            group.rotation.y = z.heading;
+            this.world.add(group);
+
+            // glowing pressure pad
+            const padMat = new THREE.MeshStandardMaterial({ color: z.color, emissive: z.color, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.2 });
+            const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.14, 20), padMat);
+            pad.position.y = 0.05;
+            pad.receiveShadow = true;
+            group.add(pad);
+
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.07, 8, 40), new THREE.MeshBasicMaterial({ color: '#dff7ff' }));
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.18;
+            group.add(ring);
+
+            this._buildLandmark(group, z.id);
+            return { padMat, ring, group, pos: new THREE.Vector3(z.position[0], 0, z.position[1]), id: z.id };
+        });
+    }
+
+    _buildLandmark(group, id) {
+        const add = (geo, color, x, y, z, opts = {}) => {
+            const mesh = new THREE.Mesh(geo, mat(color, opts));
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            group.add(mesh);
+            return mesh;
+        };
+
+        if (id === 'camp') {
+            // timber outpost + solar array + welcome sign
+            add(new THREE.BoxGeometry(3.4, 2, 2.6), '#8b5a2b', 0, 1, -3.4);
+            add(new THREE.ConeGeometry(2.6, 1.3, 4), '#5d3a1a', 0, 2.6, -3.4);
+            add(new THREE.BoxGeometry(2.4, 1.6, 0.3), '#e8d5a0', 0, 1.2, -2.0); // sign
+            const solar = add(new THREE.BoxGeometry(2.4, 0.1, 1.6), '#2b6a9e', 3.2, 1.6, -1.6, { metalness: 0.6, roughness: 0.3 });
+            solar.rotation.x = -0.5;
+        } else if (id === 'observatory') {
+            add(new THREE.CylinderGeometry(1, 1.3, 7, 6), '#cfd8dc', 0, 3.5, 0);
+            add(new THREE.SphereGeometry(1.5, 8, 6), '#a7b8bf', 0, 7.4, 0);
+            this.radar = new THREE.Group();
+            this.radar.position.set(0, 8.4, 0);
+            group.add(this.radar);
+            const dish = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.9, 6), mat('#9fb3ba'));
+            dish.rotation.x = -0.6;
+            this.radar.add(dish);
+            // floating bar chart
+            [1.2, 2, 1.5, 2.6].forEach((hh, i) => {
+                add(new THREE.BoxGeometry(0.5, hh, 0.5), '#3b82f6', -2 + i * 1.3, 9 + hh / 2, 0.5);
+            });
+        } else if (id === 'sanctuary') {
+            // mangroves, a crocodile, a camera trap
+            add(new THREE.CylinderGeometry(0.12, 0.2, 2.6, 5), '#6b4a2a', -3, 1.2, 1.6);
+            add(new THREE.SphereGeometry(0.9, 6, 5), '#2f9e5f', -3, 2.6, 1.6);
+            add(new THREE.BoxGeometry(2.2, 0.4, 0.8), '#3e7d4a', 1.2, 0.3, 2.6);
+            add(new THREE.BoxGeometry(0.5, 0.25, 0.5), '#3e7d4a', 2.5, 0.35, 2.6);
+            add(new THREE.BoxGeometry(0.5, 0.6, 0.5), '#263238', 4, 1.6, -1.2);
+            add(new THREE.CylinderGeometry(0.16, 0.16, 1.2, 6), '#8b5a2b', 4, 0.6, -1.2);
+        } else if (id === 'workshop') {
+            // garage + server racks + stacked crates
+            add(new THREE.BoxGeometry(4, 2.2, 3), '#b0bec5', 0, 1.1, -3.4);
+            add(new THREE.CylinderGeometry(1.6, 1.6, 0.2, 12), '#455a64', 0, 2.4, -3.4);
+            for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(1, 2.4, 0.7), '#263238', -3.6, 1.2, 2 + i * 0.8);
+        } else if (id === 'trailhead') {
+            // finish arch + two billboards
+            add(new THREE.BoxGeometry(0.5, 4, 0.5), '#5d3a1a', -2.6, 2, 0);
+            add(new THREE.BoxGeometry(0.5, 4, 0.5), '#5d3a1a', 2.6, 2, 0);
+            add(new THREE.BoxGeometry(6, 0.7, 0.5), '#8b5a2b', 0, 4.2, 0);
+            add(new THREE.BoxGeometry(2.4, 1.4, 0.2), '#e8d5a0', -1.6, 1.4, 3);
+            add(new THREE.BoxGeometry(2.4, 1.4, 0.2), '#e8d5a0', 1.6, 1.4, 3);
+        }
+    }
+
+    /* -------------------------------------------------------- rover */
+
+    _buildRover() {
+        this.rover = new THREE.Group();
+        this.world.add(this.rover);
+        this.roverPos = new THREE.Vector3(0, 0, 0);
+        this.roverHeading = 0;
+        this.roverSpeed = 0;
+        this.bodyBob = 0;
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 2.1), mat('#e07b39'));
+        body.position.y = 0.55;
+        body.castShadow = true;
+        this.rover.add(body);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 1.1), mat('#263238', { metalness: 0.4, roughness: 0.4 }));
+        cabin.position.set(0, 1.05, 0.1);
+        cabin.castShadow = true;
+        this.rover.add(cabin);
+
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.05, 1.2), mat('#1d3f8a', { metalness: 0.6, roughness: 0.25 }));
+        panel.position.set(0, 1.5, -0.1);
+        panel.rotation.x = -0.35;
+        panel.castShadow = true;
+        this.rover.add(panel);
+
+        this.wheels = [];
+        [[-0.8, -0.95], [0.8, -0.95], [-0.8, 0.95], [0.8, 0.95]].forEach(([x, z]) => {
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 12), mat('#1b1b1b', { roughness: 0.6 }));
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(x, 0.34, z);
+            wheel.castShadow = true;
+            this.rover.add(wheel);
+            this.wheels.push(wheel);
+        });
+    }
+
+    /* -------------------------------------------------------- props */
+
+    _buildProps() {
+        const defs = [
+            { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [6, 5], kind: 'crate' },
+            { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [7, 6], kind: 'crate' },
+            { geo: new THREE.CylinderGeometry(0.45, 0.45, 1, 10), color: '#2f6fb0', p: [-6, 6], kind: 'barrel' },
+            { geo: new THREE.CylinderGeometry(0.45, 0.45, 1, 10), color: '#d95d39', p: [12, -12], kind: 'barrel' },
+            { geo: new THREE.ConeGeometry(0.45, 0.9, 10), color: '#f2c14e', p: [-8, -8], kind: 'cone' },
+            { geo: new THREE.SphereGeometry(0.55, 10, 8), color: '#ff7f50', p: [22, 2], kind: 'buoy' },
+            { geo: new THREE.ConeGeometry(0.45, 0.9, 10), color: '#f2c14e', p: [4, -12], kind: 'cone' },
+            { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [-12, 12], kind: 'crate' }
+        ];
+        defs.forEach((d) => {
+            const mesh = new THREE.Mesh(d.geo, mat(d.color));
+            mesh.position.set(d.p[0], d.geo.parameters.height ? d.geo.parameters.height / 2 : 0.4, d.p[1]);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            this.world.add(mesh);
+            this.props.push({ mesh, vel: new THREE.Vector3(), spin: new THREE.Vector3(), base: mesh.position.clone(), half: 0.45, kind: d.kind });
+        });
+    }
+
+    /* -------------------------------------------------------- fx */
+
+    _buildParticles() {
+        this.PARTICLE_N = 260;
+        this.particleGeom = new THREE.BufferGeometry();
+        this.particlePos = new Float32Array(this.PARTICLE_N * 3);
+        this.particleCol = new Float32Array(this.PARTICLE_N * 3);
+        this.particleGeom.setAttribute('position', new THREE.BufferAttribute(this.particlePos, 3));
+        this.particleGeom.setAttribute('color', new THREE.BufferAttribute(this.particleCol, 3));
+        const points = new THREE.Points(this.particleGeom, new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }));
+        this.particlesMesh = points;
+        this.world.add(points);
+
+        for (let i = 0; i < 4; i++) {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 8, 32), new THREE.MeshBasicMaterial({ color: '#dff7ff', transparent: true, opacity: 0 }));
+            ring.rotation.x = Math.PI / 2;
+            this.world.add(ring);
+            this.ripples.push({ mesh: ring, t: 99 });
+        }
+        this.rippleTimer = 0;
+    }
+
+    _emit(x, y, z, color, count = 14, up = 3) {
+        for (let i = 0; i < this.PARTICLE_N; i++) {
+            if (!this.particles[i] || this.particles[i].life <= 0) {
+                if (this.particles.length <= i) {
+                    this.particles[i] = { life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, c: new THREE.Color(color) };
+                }
+                const p = this.particles[i];
+                p.life = 0.6 + Math.random() * 0.4;
+                p.x = x + (Math.random() - 0.5) * 0.4;
+                p.y = y + 0.1;
+                p.z = z + (Math.random() - 0.5) * 0.4;
+                const a = Math.random() * Math.PI * 2;
+                const sp = 0.6 + Math.random() * 1.4;
+                p.vx = Math.cos(a) * sp;
+                p.vz = Math.sin(a) * sp;
+                p.vy = up + Math.random() * 1.5;
+                p.c.set(color);
+                count--;
+                if (count <= 0) break;
+            }
+        }
+    }
+
+    _spawnRipple(x, z) {
+        const r = this.ripples.find((r) => r.t > 1.6);
+        if (!r) return;
+        r.t = 0;
+        r.mesh.position.set(x, -1.2, z);
+    }
+
+    /* -------------------------------------------------------- input */
+
+    _bindInput() {
+        this._keydown = (e) => {
+            this.keys.add(e.code);
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+        };
+        this._keyup = (e) => this.keys.delete(e.code);
+        window.addEventListener('keydown', this._keydown);
+        window.addEventListener('keyup', this._keyup);
+    }
+
+    _readInput() {
+        let steer = 0;
+        let throttle = 0;
+        if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) steer -= 1;
+        if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) steer += 1;
+        if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) throttle += 1;
+        if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) throttle -= 1;
+
+        // joystick / tap drive takes priority when present
+        if (this.joystick) {
+            steer = this.joystick.x;
+            throttle = this.joystick.y;
+        } else if (this.input.driveTarget) {
+            steer = 0;
+            throttle = 1;
+        }
+
+        this.input.steer = steer;
+        this.input.throttle = throttle;
+    }
+
+    /* public API used by the React shell */
+
+    setJoystick(x, y) { this.joystick = { x, y }; }
+    clearJoystick() { this.joystick = null; }
+
+    tapDrive(worldX, worldZ) {
+        this.input.driveTarget = new THREE.Vector2(worldX, worldZ);
+        this.input.driveTimer = 3;
+    }
+
+    /* Convert a pointer tap into a world-space drive target. */
+    tapAt(clientX, clientY) {
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+        const hit = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(plane, hit)) this.tapDrive(hit.x, hit.z);
+    }
+
+    teleport(id) {
+        const z = zones.find((z) => z.id === id);
+        if (!z) return;
+        this.roverPos.set(z.position[0], 0, z.position[1]);
+        this.roverHeading = z.heading;
+        this.roverSpeed = 0;
+        this.input.driveTarget = null;
+        this._emit(z.position[0], 0.4, z.position[1], '#dff7ff', 20, 4);
+        this._spawnRipple(z.position[0], z.position[1]);
+        this._snapCamera = 1;
+    }
+
+    /* -------------------------------------------------------- update */
+
+    _tick = () => {
+        const dt = Math.min(this.clock.getDelta(), 1 / 30);
+        this._readInput();
+        this._updateRover(dt);
+        this._updateProps(dt);
+        this._updateParticles(dt);
+        this._updateZones(dt);
+        this._updateWater(dt);
+        this._updateCamera(dt);
+        this.renderer.render(this.scene, this.camera);
+    };
+
+    _updateRover(dt) {
+        const { steer, throttle } = this.input;
+
+        // tap-to-drive: steer toward the tapped point
+        if (this.input.driveTarget && !this.joystick) {
+            const dx = this.input.driveTarget.x - this.roverPos.x;
+            const dz = this.input.driveTarget.y - this.roverPos.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 1.2) {
+                this.input.driveTarget = null;
+                this.input.driveTimer = 0;
+            } else {
+                const want = Math.atan2(dx, dz);
+                let diff = want - this.roverHeading;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                this.roverHeading += THREE.MathUtils.clamp(diff, -TURN * dt, TURN * dt);
+                this.input.steer = THREE.MathUtils.clamp(diff, -1, 1);
+            }
+        } else {
+            const dir = throttle < 0 ? -1 : 1;
+            this.roverHeading += steer * TURN * dt * dir;
+        }
+
+        this.roverSpeed += throttle * ACCEL * dt;
+        this.roverSpeed *= Math.pow(0.9, dt * 60); // drag
+        this.roverSpeed = THREE.MathUtils.clamp(this.roverSpeed, -MAX_SPEED, MAX_SPEED);
+
+        const fx = Math.sin(this.roverHeading);
+        const fz = Math.cos(this.roverHeading);
+        this.roverPos.x += fx * this.roverSpeed * dt;
+        this.roverPos.z += fz * this.roverSpeed * dt;
+
+        // island boundary (soft)
+        const r = Math.hypot(this.roverPos.x, this.roverPos.z);
+        if (r > ISLAND_RADIUS - 1) {
+            const n = r || 1;
+            this.roverPos.x *= (ISLAND_RADIUS - 1) / n;
+            this.roverPos.z *= (ISLAND_RADIUS - 1) / n;
+            this.roverSpeed *= 0.4;
+        }
+
+        // splash when driving over a river strip
+        const inWater = this._inRiver();
+        if (inWater && Math.abs(this.roverSpeed) > 2 && this.splashTimer <= 0) {
+            this._emit(this.roverPos.x, 0.2, this.roverPos.z, '#bfe4ff', 8, 2.5);
+            this._spawnRipple(this.roverPos.x, this.roverPos.z);
+            this.splashTimer = 0.16;
+        }
+        this.splashTimer = (this.splashTimer || 0) - dt;
+
+        // dust when driving on land
+        if (!inWater && Math.abs(this.roverSpeed) > 5 && this.dustTimer <= 0) {
+            this._emit(this.roverPos.x, 0.1, this.roverPos.z, '#cbb07c', 3, 1.2);
+            this.dustTimer = 0.2;
+        }
+        this.dustTimer = (this.dustTimer || 0) - dt;
+
+        // knock props
+        this.props.forEach((pr) => {
+            const p = pr.mesh.position;
+            const dx = p.x - this.roverPos.x;
+            const dz = p.z - this.roverPos.z;
+            if (Math.abs(dx) < pr.half + ROVER_RADIUS && Math.abs(dz) < pr.half + ROVER_RADIUS) {
+                const d = Math.hypot(dx, dz) || 1;
+                const push = 6;
+                pr.vel.x += (dx / d) * push;
+                pr.vel.z += (dz / d) * push;
+                pr.spin.y += (Math.random() - 0.5) * 4;
+                this._emit(p.x, 0.5, p.z, '#cbb07c', 6, 2);
+            }
+        });
+
+        // apply transform
+        this.rover.position.set(this.roverPos.x, 0, this.roverPos.z);
+        this.rover.rotation.y = this.roverHeading;
+        this.bodyBob += dt * Math.abs(this.roverSpeed) * 3;
+        this.rover.position.y = Math.abs(Math.sin(this.bodyBob)) * 0.05;
+        this.rover.rotation.z = -steer * 0.1 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
+        this.wheels.forEach((w) => { w.rotation.x += this.roverSpeed * dt * 3; });
+
+        // zone proximity
+        this.zoneCooldown -= dt;
+        this.zoneRefs.forEach((zr) => {
+            const d = Math.hypot(zr.pos.x - this.roverPos.x, zr.pos.z - this.roverPos.z);
+            if (d < 2.4 && this.currentZone !== zr.id && this.zoneCooldown <= 0) {
+                this.currentZone = zr.id;
+                this.zoneCooldown = 1.2;
+                this.onZone(zr.id);
+            } else if (d > 5 && this.currentZone === zr.id) {
+                this.currentZone = null;
+            }
+        });
+    }
+
+    _inRiver() {
+        const { x, z } = this.roverPos;
+        const between = (v, a, b) => v >= Math.min(a, b) - 1 && v <= Math.max(a, b) + 1;
+        return (between(x, 16, 24) && between(z, 4, 8)) ||
+               (between(x, -2, 8) && between(z, -16, -24));
+    }
+
+    _updateProps(dt) {
+        this.props.forEach((pr) => {
+            if (pr.vel.lengthSq() > 0.0004) {
+                pr.mesh.position.addScaledVector(pr.vel, dt);
+                pr.mesh.rotation.x += pr.spin.x * dt;
+                pr.mesh.rotation.y += pr.spin.y * dt;
+                pr.vel.multiplyScalar(Math.pow(0.86, dt * 60));
+                if (Math.hypot(pr.vel.x, pr.vel.z) < 0.05) { pr.vel.set(0, 0, 0); pr.spin.set(0, 0, 0); }
+                const r = Math.hypot(pr.mesh.position.x, pr.mesh.position.z);
+                if (r > ISLAND_RADIUS - 1) { pr.vel.multiplyScalar(0.3); pr.mesh.position.multiplyScalar((ISLAND_RADIUS - 1) / r); }
+                pr.mesh.position.y = pr.base.y;
+            }
+        });
+    }
+
+    _updateParticles(dt) {
+        for (let i = 0; i < this.PARTICLE_N; i++) {
+            const p = this.particles[i];
+            if (p && p.life > 0) {
+                p.life -= dt;
+                p.vy -= 5 * dt;
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.z += p.vz * dt;
+                if (p.y < 0.02) { p.y = 0.02; p.vy *= -0.3; }
+                this.particlePos[i * 3] = p.x;
+                this.particlePos[i * 3 + 1] = p.y;
+                this.particlePos[i * 3 + 2] = p.z;
+                this.particleCol[i * 3] = p.c.r;
+                this.particleCol[i * 3 + 1] = p.c.g;
+                this.particleCol[i * 3 + 2] = p.c.b;
+            } else {
+                this.particlePos[i * 3 + 1] = -1000; // hide
+            }
+        }
+        this.particleGeom.attributes.position.needsUpdate = true;
+        this.particleGeom.attributes.color.needsUpdate = true;
+
+        // ripple rings
+        this.rippleTimer -= dt;
+        if (this.rippleTimer <= 0) {
+            const a = Math.random() * Math.PI * 2;
+            this._spawnRipple(Math.cos(a) * 20, Math.sin(a) * 20);
+            this.rippleTimer = 1.4;
+        }
+        this.ripples.forEach((r) => {
+            r.t += dt;
+            if (r.t < 1.6) {
+                const k = r.t / 1.6;
+                r.mesh.scale.setScalar(0.4 + k * 4);
+                r.mesh.material.opacity = 0.5 * (1 - k);
+            } else {
+                r.mesh.material.opacity = 0;
+            }
+        });
+    }
+
+    _updateZones(dt) {
+        this.zoneRefs.forEach((zr) => {
+            zr.padMat.emissiveIntensity = 0.35 + Math.sin(this.clock.elapsedTime * 2 + zr.pos.x) * 0.2;
+            zr.ring.rotation.z += dt * 0.8;
+        });
+        if (this.radar) this.radar.rotation.y += dt * 1.2;
+    }
+
+    _updateWater(dt) {
+        // gentle movement so the river reads as alive
+        this.water.position.y = -1.3 + Math.sin(this.clock.elapsedTime * 0.8) * 0.05;
+    }
+
+    _updateCamera(dt) {
+        const target = this.roverPos;
+        const desired = new THREE.Vector3(target.x, 24, target.z + 17);
+        if (this._snapCamera) {
+            this.camera.position.copy(desired);
+            this._snapCamera = 0;
+        } else {
+            this.camera.position.lerp(desired, 1 - Math.pow(0.001, dt));
+        }
+        this.camera.lookAt(target.x, 0.5, target.z - 3);
+    }
+
+    /* -------------------------------------------------------- resize / dispose */
+
+    _bindResize() {
+        this.resizeObserver = new ResizeObserver(() => {
+            const w = this.container.clientWidth || 1;
+            const h = this.container.clientHeight || 1;
+            this.camera.aspect = w / h;
+            this.camera.updateProjectionMatrix();
+            this.renderer.setSize(w, h);
+        });
+        this.resizeObserver.observe(this.container);
+    }
+
+    dispose() {
+        this.renderer.setAnimationLoop(null);
+        this.resizeObserver.disconnect();
+        window.removeEventListener('keydown', this._keydown);
+        window.removeEventListener('keyup', this._keyup);
+        this.renderer.dispose();
+        this.scene.traverse((o) => {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) {
+                (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+            }
+        });
+        if (this.renderer.domElement.parentNode === this.container) {
+            this.container.removeChild(this.renderer.domElement);
+        }
+    }
+}

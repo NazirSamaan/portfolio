@@ -1,0 +1,149 @@
+import { useEffect, useRef, useState } from 'react';
+import Reserve3D from './reserve/Reserve3D';
+import { zones, profile } from './reserve/reserveData';
+import './reserve/Reserve.css';
+
+export default function Reserve() {
+    const mountRef = useRef(null);
+    const thumbRef = useRef(null);
+    const engineRef = useRef(null);
+    const [zoneId, setZoneId] = useState(null);
+    const [webglError, setWebglError] = useState(false);
+
+    useEffect(() => {
+        let engine = null;
+        try {
+            engine = new Reserve3D(mountRef.current, { onZone: (id) => setZoneId(id) });
+            engineRef.current = engine;
+        } catch (err) {
+            setWebglError(true);
+        }
+        return () => {
+            engine?.dispose();
+            engineRef.current = null;
+        };
+    }, []);
+
+    const jump = (i) => {
+        const z = zones[i];
+        engineRef.current?.teleport(z.id);
+        setZoneId(z.id);
+    };
+
+    // number keys 1–5 fast-travel
+    useEffect(() => {
+        const onKey = (e) => {
+            if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+            const i = parseInt(e.key, 10) - 1;
+            if (i >= 0 && i < zones.length) jump(i);
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const zone = zones.find((z) => z.id === zoneId);
+    const close = () => setZoneId(null);
+
+    const tap = (e) => {
+        if (e.target.closest('.reserve-hud, .reserve-panel, .reserve-joystick, .reserve-hint')) return;
+        engineRef.current?.tapAt(e.clientX, e.clientY);
+    };
+
+    const joyStart = (e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        applyJoy(e);
+    };
+    const applyJoy = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = (e.clientX - cx) / (rect.width / 2);
+        let dy = (e.clientY - cy) / (rect.height / 2);
+        const len = Math.hypot(dx, dy);
+        if (len > 1) { dx /= len; dy /= len; }
+        engineRef.current?.setJoystick(dx, -dy);
+        if (thumbRef.current) thumbRef.current.style.transform = `translate(${dx * 26}px, ${-dy * 26}px)`;
+    };
+    const joyEnd = () => {
+        engineRef.current?.clearJoystick();
+        if (thumbRef.current) thumbRef.current.style.transform = 'translate(0,0)';
+    };
+
+    return (
+        <div className="reserve">
+            <div className="reserve-canvas" ref={mountRef} onPointerDown={tap} />
+
+            {webglError && (
+                <div className="reserve-fallback">
+                    WebGL isn't available in this browser, so the 3D diorama can't start.
+                    Use the fast-travel menu below to open each section instead.
+                </div>
+            )}
+
+            <header className="reserve-hud">
+                <div className="hud-title">
+                    <span className="hud-kicker">Borneo Tech Reserve</span>
+                    <span className="hud-sub">drive onto a pad · or jump</span>
+                </div>
+                <nav className="hud-travel" aria-label="Fast travel">
+                    {zones.map((z, i) => (
+                        <button key={z.id} type="button" className={`travel ${zoneId === z.id ? 'active' : ''}`} onClick={() => jump(i)}>
+                            <span className="travel-ico" aria-hidden="true">{z.icon}</span>
+                            <span className="travel-label">{z.title}</span>
+                            <kbd>{i + 1}</kbd>
+                        </button>
+                    ))}
+                </nav>
+            </header>
+
+            <div className="reserve-hint" aria-hidden="true">
+                <span>WASD / arrows — drive</span>
+                <span>click / tap — move</span>
+                <span>1–5 — jump</span>
+            </div>
+
+            {zone && (
+                <aside className="reserve-panel" role="dialog" aria-label={zone.title}>
+                    <button type="button" className="panel-close" onClick={close} aria-label="Close panel">×</button>
+                    <span className="panel-kicker" style={{ color: zone.color }}>{zone.icon} {zone.subtitle}</span>
+                    <h2>{zone.title}</h2>
+                    {zone.id === 'camp' && <p className="panel-name">{profile.name} — {profile.role}</p>}
+                    {zone.body.map((p, i) => <p key={i}>{p}</p>)}
+
+                    {zone.facts && (
+                        <dl className="panel-facts">
+                            {zone.facts.map(([k, v]) => (
+                                <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+                            ))}
+                        </dl>
+                    )}
+                    {zone.stack && <div className="panel-stack">{zone.stack.map((s) => <span key={s}>{s}</span>)}</div>}
+                    {zone.projects && (
+                        <ul className="panel-projects">
+                            {zone.projects.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}
+                        </ul>
+                    )}
+                    {zone.credentials && (
+                        <ul className="panel-creds">{zone.credentials.map((c) => <li key={c}>✓ {c}</li>)}</ul>
+                    )}
+                    {zone.links && (
+                        <div className="panel-links">
+                            {zone.links.map(([label, href]) => (
+                                <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{label} ↗</a>
+                            ))}
+                        </div>
+                    )}
+                </aside>
+            )}
+
+            <div className="reserve-joystick"
+                onPointerDown={joyStart}
+                onPointerMove={applyJoy}
+                onPointerUp={joyEnd}
+                onPointerCancel={joyEnd}>
+                <div className="joy-base"><span className="joy-thumb" ref={thumbRef} /></div>
+            </div>
+        </div>
+    );
+}
