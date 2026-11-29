@@ -17,6 +17,55 @@ export default function Reserve() {
     const [maximized, setMaximized] = useState(false);
     const asset = (path) => `${process.env.PUBLIC_URL || ''}/${path}`;
 
+    const panelRef = useRef(null);
+    const dragRef = useRef({ active: false, startX: 0, startWidth: 380 });
+    const [panelWidth, setPanelWidth] = useState(() => {
+        try {
+            const saved = parseInt(localStorage.getItem('panel-width'), 10);
+            return Number.isFinite(saved) && saved >= 280 ? saved : 380;
+        } catch { return 380; }
+    });
+    const [panelCollapsed, setPanelCollapsed] = useState(false);
+    const [panelExpanded, setPanelExpanded] = useState(false);
+    const [resizing, setResizing] = useState(false);
+    const maxPanelWidth = Math.min(window.innerWidth * 0.6, 900);
+
+    useEffect(() => {
+        try { localStorage.setItem('panel-width', String(panelWidth)); } catch { /* ignore */ }
+    }, [panelWidth]);
+
+    useEffect(() => {
+        if (zoneId) { setPanelCollapsed(false); setPanelExpanded(false); }
+    }, [zoneId]);
+
+    const startResize = (e) => {
+        const current = panelCollapsed ? 48 : (panelExpanded ? maxPanelWidth : Math.min(panelWidth, maxPanelWidth));
+        dragRef.current = { active: true, startX: e.clientX, startWidth: current };
+        setResizing(true);
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        e.preventDefault();
+    };
+    const moveResize = (e) => {
+        const d = dragRef.current;
+        if (!d.active) return;
+        const max = Math.min(window.innerWidth * 0.6, 900);
+        const w = Math.min(max, Math.max(280, d.startWidth + (d.startX - e.clientX)));
+        if (panelRef.current) panelRef.current.style.width = `${w}px`;
+        setPanelExpanded(false);
+    };
+    const endResize = (e) => {
+        const d = dragRef.current;
+        if (!d.active) return;
+        d.active = false;
+        setResizing(false);
+        const max = Math.min(window.innerWidth * 0.6, 900);
+        const w = Math.min(max, Math.max(280, d.startWidth + (d.startX - e.clientX)));
+        setPanelWidth(w);
+        try { localStorage.setItem('panel-width', String(w)); } catch { /* ignore */ }
+        if (panelRef.current) panelRef.current.style.width = '';
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+    };
+
     useEffect(() => {
         let engine = null;
         try {
@@ -166,8 +215,34 @@ export default function Reserve() {
             </div>
 
             {zone && (
-                <aside className="reserve-panel" role="dialog" aria-label={zone.title}>
-                    <button type="button" className="panel-close" onClick={close} aria-label="Close panel">×</button>
+                <aside ref={panelRef} className={`reserve-panel${panelCollapsed ? ' collapsed' : ''}${resizing ? ' resizing' : ''}`} style={{ width: panelCollapsed ? 48 : (panelExpanded ? maxPanelWidth : Math.min(panelWidth, maxPanelWidth)) }} role="dialog" aria-label={zone.title}>
+                    <div className="panel-resize-handle" onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} title="Drag to resize" />
+                    <header className="panel-bar">
+                        <span className="panel-title">{zone.icon} {zone.title}</span>
+                        <div className="panel-actions">
+                            {panelCollapsed ? (
+                                <button type="button" className="panel-btn" onClick={() => setPanelCollapsed(false)} aria-label="Expand panel" title="Expand">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                                </button>
+                            ) : (
+                                <>
+                                    <button type="button" className="panel-btn panel-min" onClick={() => setPanelCollapsed(true)} aria-label="Minimize panel" title="Minimize">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14" /></svg>
+                                    </button>
+                                    <button type="button" className="panel-btn panel-max" onClick={() => setPanelExpanded((v) => !v)} aria-label={panelExpanded ? 'Restore panel size' : 'Maximize panel'} title={panelExpanded ? 'Restore' : 'Maximize'}>
+                                        {panelExpanded
+                                            ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4v3H6M15 4v3h3M9 20v-3H6M15 20v-3h3" /></svg>
+                                            : <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>}
+                                    </button>
+                                    <button type="button" className="panel-btn panel-x" onClick={close} aria-label="Close panel" title="Close">
+                                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                                    </button>
+                                </>
+                            )}
+                        </div>
+                    </header>
+                    {!panelCollapsed && (
+                        <div className="panel-content">
                     <span className="panel-kicker" style={{ color: zone.color }}>{zone.icon} {zone.subtitle}</span>
                     <h2>{zone.title}</h2>
                     {zone.id === 'camp' && <p className="panel-name">{profile.name} — {profile.role}</p>}
@@ -230,6 +305,8 @@ export default function Reserve() {
                             {zone.links.map(([label, href]) => (
                                 <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{label} ↗</a>
                             ))}
+                        </div>
+                    )}
                         </div>
                     )}
                 </aside>

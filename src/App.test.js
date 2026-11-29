@@ -37,6 +37,6 @@ test('opening a fast-travel zone shows its panel', () => {
 
 test('the panel can be closed', () => {
     click(container.querySelectorAll('.travel')[1]);
-    click(container.querySelector('.panel-close'));
+    click(container.querySelector('.panel-x'));
     expect(container.querySelector('.reserve-panel')).toBeNull();
 });
