@@ -629,7 +629,8 @@ export default class Reserve3D {
     _bindInput() {
         this._keydown = (e) => {
             this.keys.add(e.code);
-            if (e.code === 'Space') this.jumpQueued = true;
+            // queue a jump only on the initial press — ignore OS key auto-repeat
+            if (e.code === 'Space' && !e.repeat) this.jumpQueued = true;
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
         };
         this._keyup = (e) => this.keys.delete(e.code);
@@ -663,7 +664,10 @@ export default class Reserve3D {
 
     setJoystick(x, y) { this.joystick = { x, y }; }
     clearJoystick() { this.joystick = null; }
-    jump() { this.jumpQueued = true; }
+    jump() {
+        // only queue a jump when on the ground (no mid-air buffering)
+        if (this.roverBody && this.roverBody.position.y <= 0.55) this.jumpQueued = true;
+    }
 
     tapDrive(worldX, worldZ) {
         this.input.driveTarget = new THREE.Vector2(worldX, worldZ);
