@@ -1,82 +1,359 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePortfolioContent } from './portfolioStore';
 import { safeUrl, safeImageUrl } from './portfolioValidation';
-import './App.css';
-import './Editorial.css';
-import ContactForm from './ContactForm';
-import PortfolioArchive from './PortfolioArchive';
-import Playground from './Playground';
 import { experienceParagraphs } from './experienceCopy';
-import './Theme.css';
+import { copyText } from './copy';
+import './App.css';
+import Icon from './Icon';
+import DeskToy from './DeskToy';
+import Projects from './Projects';
+import Terminal from './Terminal';
+import Palette from './Palette';
+import ContactForm from './ContactForm';
 
-const nav = ['Home', 'Projects', 'About', 'Experience', 'Skills', 'Playground', 'Education', 'Contact'];
-function Icon({ name, size = 20 }) {
-  const paths = { linkedin: <><rect x="3" y="8" width="4" height="13" rx="1"/><circle cx="5" cy="4" r="2"/><path d="M11 21V8h4v2c1-2 6-3 6 3v8h-4v-7c0-3-2-3-2 0v7"/></>, phone: <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2Z"/>, arrow: <><path d="M5 12h14M13 6l6 6-6 6" /></>, mail: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 6 9 7 9-7"/></>, code: <><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-14-2 18"/></>, pin: <><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2"/></>, github: <><path d="M9 20c-5 1-5-3-7-3m14 5v-4c0-1-.3-2-1-2 4-.5 6-2 6-6 0-2-1-3-2-4 0-1 0-3-1-4-2 0-4 2-4 2a13 13 0 0 0-5 0S7 2 5 2C4 3 4 5 4 6c-1 1-2 2-2 4 0 4 2 5.5 6 6-.6.5-1 1-1 2v4"/></>, sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></>, menu: <><path d="M4 6h16M4 12h16M4 18h16"/></>, close: <><path d="m6 6 12 12M6 18 18 6"/></>, chart: <><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></>, external: <><path d="M14 3h7v7m0-7L10 14M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/></> };
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.code}</svg>;
-}
-function Heading({ number, title, subtitle }) { return <div className="section-heading"><span className="section-index"><Icon name="code" size={17}/>{number}</span><div><h2>{title}</h2><p>{subtitle}</p></div></div>; }
-function ProjectVisual({ type, image, title }) {
-  if (safeImageUrl(image)) return <div className="project-visual uploaded-preview"><img src={safeImageUrl(image)} alt={title || 'Project screenshot'} loading="lazy"/></div>;
-  const visual = ['wildlife', 'orchid', 'dashboard', 'process', 'scatter', 'inventory'].includes(type) ? type : 'inventory';
-  return <figure className="project-illustration"><img src={`${process.env.PUBLIC_URL || ''}/images/projects/${visual}.svg`} alt={`${title || 'Software project'} — project illustration`} loading="lazy"/><figcaption>Project illustration</figcaption></figure>;
-}
-
-function Portfolio() {
-  const { content } = usePortfolioContent();
-  const { profile, projects, skills, experience, education, certifications, gallery, cv } = content;
-  const portrait = /github\.com\/.*\.png/.test(profile.portrait) ? profile.aboutImage : (profile.portrait || profile.aboutImage);
-  const github = safeUrl(profile.github) || 'https://github.com';
-  const cvUrl = safeUrl(cv.url) || `${process.env.PUBLIC_URL || ''}/NazirSamaan_CV.pdf`;
-  const [menu, setMenu] = useState(false);
-  const [light, setLight] = useState(() => {
-    try {
-      const saved = localStorage.getItem('portfolio-theme');
-      if (saved === 'light' || saved === 'dark') return saved === 'light';
-    } catch { /* Storage may be unavailable in private browser contexts. */ }
-    return !window.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = light ? 'light' : 'dark';
-    try { localStorage.setItem('portfolio-theme', light ? 'light' : 'dark'); } catch { /* Keep the toggle usable without storage. */ }
-  }, [light]);
-  const [active, setActive] = useState('Home');
-  const [skillFilter, setSkillFilter] = useState('All');
-  const [projectFilter, setProjectFilter] = useState('All');
-  const [selected, setSelected] = useState(null);
-  const [tab, setTab] = useState('Overview');
-  const modalClose = useRef(null);
-  const trigger = useRef(null);
-  useEffect(() => { const observer = new IntersectionObserver(entries => {entries.forEach(e => {if(e.isIntersecting) setActive(e.target.dataset.nav);});}, {rootMargin:'-15% 0px -65% 0px'}); document.querySelectorAll('[data-nav]').forEach(s=>observer.observe(s)); return ()=>observer.disconnect(); }, []);
-  useEffect(() => { if(!selected) return; const previous = document.body.style.overflow; document.body.style.overflow='hidden'; modalClose.current?.focus(); const onKey=e=>{if(e.key==='Escape')setSelected(null); if(e.key==='Tab'){const items=Array.from(document.querySelectorAll('.project-dialog button, .project-dialog a')); const first=items[0],last=items[items.length-1]; if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}; document.addEventListener('keydown',onKey); return ()=>{document.body.style.overflow=previous;document.removeEventListener('keydown',onKey);trigger.current?.focus();}; },[selected]);
-  const openProject=(project,e)=>{trigger.current=e.currentTarget;setSelected(project);setTab('Overview');};
-  return <div className={`site ${light ? 'light' : ''}`}>
-    <a className="skip-link" href="#home">Skip to content</a>
-    <header className="header"><div className="nav-wrap"><a className="brand" href="#home">Nazir Samaan</a><nav className={menu ? 'nav open' : 'nav'} aria-label="Main navigation">{nav.map(n=><a key={n} className={active===n?'active':''} href={`#${n.toLowerCase()}`} onClick={()=>setMenu(false)}>{n}</a>)}</nav><div className="nav-actions"><button className="theme-toggle" onClick={()=>setLight(!light)} aria-label={`Switch to ${light?'dark':'light'} theme`}><Icon name="sun" size={15}/><span>{light?'Light':'Dark'}</span></button><a className="button small nav-contact" href="#contact">Let’s talk <Icon name="arrow" size={15}/></a><button className="menu-toggle" aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>setMenu(!menu)}><Icon name={menu?'close':'menu'}/></button></div></div></header>
-    <main>
-      <section id="home" data-nav="Home" className="hero editorial-hero">
-        <div className="container editorial-intro"><h1>I’m {profile.firstName}<em className="hero-profession">Software Developer<br/><span>and Data Analyst</span></em></h1>
-        <div className="editorial-stage"><span className="availability"><i/> {profile.availability}</span><div className="editorial-portrait">{safeImageUrl(portrait)&&<img src={safeImageUrl(portrait)} alt={profile.name}/>}</div><div className="stage-note"><p>{profile.tagline}</p><a href="#contact" className="button">Get in touch <Icon name="arrow" size={17}/></a></div></div>
-        <div className="editorial-bottom"><span>Based in {profile.location}</span><a href={cvUrl} target="_blank" rel="noopener noreferrer">View my CV <Icon name="external" size={14}/></a><a href="#projects">Discover my work ↓</a></div></div>
-      </section>
-      <div className="container">
-        <section id="projects" data-nav="Projects" className="section"><Heading number="01" title="Selected work" subtitle="Software development and data analysis projects."/><div className="section-topline"><div className="filters" aria-label="Filter projects">{['All', 'Software Development', 'Data Analytics'].map(f=><button key={f} onClick={()=>setProjectFilter(f)} aria-pressed={projectFilter===f} className={projectFilter===f?'selected':''}>{f}</button>)}</div><span className="project-count">{projects.filter(p=>projectFilter==='All'||(/data|analy|machine|learning/i.test(p.category)?'Data Analytics':'Software Development')===projectFilter).length.toString().padStart(2,'0')} PROJECTS</span></div><div className="projects-grid">{projects.filter(p=>projectFilter==='All'||(/data|analy|machine|learning/i.test(p.category)?'Data Analytics':'Software Development')===projectFilter).map(p=><button className="project-card" key={p.title} onClick={e=>openProject(p,e)}>{safeImageUrl(p.image)&&<ProjectVisual type={p.visual} image={p.image} title={p.title}/>}<div className="project-info"><span className="project-category">{p.isConcept ? 'Concept study' : p.category}<span>↗</span></span><h3>{p.title}</h3><p>{p.description}</p><div className="tags">{p.tags.map(t=><i key={t}>{t}</i>)}</div></div></button>)}</div><div className="center-action"><a className="button outline" href={`${github}?tab=repositories`} target="_blank" rel="noreferrer">Explore my GitHub <Icon name="github" size={18}/></a></div></section>
-        <div className="coursework-drawer"><div className="coursework-heading"><h2>Coursework &amp; original files</h2><p>Websites, database designs, reports, and prototypes</p></div><PortfolioArchive/></div>
-        <section id="about" data-nav="About" className="section"><Heading number="02" title="About me" subtitle="Based in Brunei Darussalam."/><div className="about-layout"><div className="about-image">{safeImageUrl(profile.aboutImage)&&<img src={safeImageUrl(profile.aboutImage)} alt="Nazir Samaan wearing graduation robes at Universiti Teknologi Brunei" loading="lazy"/>}</div><div className="about-copy"><h3>{profile.aboutTitle}</h3><p>{profile.bio}</p><p>{profile.bioExtra}</p><div className="about-facts"><div><span className="round-icon"><Icon name="pin"/></span><span><small>BASED IN</small><b>{profile.location}</b></span></div><div><span className="round-icon"><Icon name="code"/></span><span><small>MY FOCUS</small><b>{profile.focus}</b></span></div></div></div></div></section>
-        <section id="experience" data-nav="Experience" className="section experience-section"><Heading number="03" title="Professional experience" subtitle="Two internships, from IT support to application development."/><div className="experience-roles">{experience.map(item=><article className="experience-role" key={item.id}><header className="role-meta"><span className="role-period">{item.period}</span><h3>{item.title}</h3><p>{item.organization}</p></header><div className="role-story">{experienceParagraphs(item).map((paragraph,i)=><p key={i}>{paragraph}</p>)}{item.tags.length>0&&<p className="role-tools">{item.tags.slice(0,4).join(' / ')}</p>}</div></article>)}</div></section>
-        <section id="skills" data-nav="Skills" className="section"><Heading number="04" title="Tools I use" subtitle="For development, analysis, and day-to-day work."/><div className="filters" aria-label="Filter skills">{['All', ...new Set(skills.map(s=>s.category))].map(f=><button key={f} onClick={()=>setSkillFilter(f)} aria-pressed={skillFilter===f} className={skillFilter===f?'selected':''}>{f}</button>)}</div><div className="skills-grid">{skills.filter(s=>skillFilter==='All'||s.category===skillFilter).map(s=><div className="skill" key={s.name}><span style={{color:s.color}}>{s.symbol}</span><b>{s.name}</b></div>)}</div></section>
-        <Playground />
-        {gallery.length>0&&<section className="section"><h2>A closer look</h2><div className="portfolio-gallery">{gallery.map(item=><figure key={item.id}><img src={safeImageUrl(item.url)} alt={item.alt || item.title} loading="lazy"/><figcaption>{item.title}</figcaption></figure>)}</div></section>}<div className="background-grid"><section id="education" data-nav="Education" className="section"><Heading number="06" title="Education" subtitle="My academic background."/>{education.map(item=><article className="education-card" key={item.id}>{ /universiti teknologi brunei/i.test(item.institution) ? <img className="education-logo" src={`${process.env.PUBLIC_URL || ""}/images/utb-logo.png`} alt="Universiti Teknologi Brunei logo" loading="lazy"/> : /micronet/i.test(item.institution) ? <img className="education-logo education-logo-micronet" src={`${process.env.PUBLIC_URL || ""}/images/micronet-logo.png`} alt="Micronet International College logo" loading="lazy"/> : <span className="education-emblem">✧</span> }<div><span className="eyebrow">{item.institution}</span><h3>{item.title}</h3><small>{item.period}</small><p>{item.description}</p><div className="tags">{item.tags.map(t=><i key={t}>{t}</i>)}</div></div></article>)}</section><section id="certifications" className="section"><Heading number="07" title="Training" subtitle="Courses and professional development."/>{certifications.length ? certifications.map(item=><article className="milestone-card" key={item.id}>{safeImageUrl(item.image)?<img className="certificate-image" src={safeImageUrl(item.image)} alt={item.title} loading="lazy"/>:<span>✺</span>}<div><h3>{item.title}</h3><p>{item.issuer} {item.year}</p><p>{item.description}</p>{safeUrl(item.url)&&<a href={safeUrl(item.url)} target="_blank" rel="noreferrer">View credential ↗</a>}</div></article>) : <div className="milestone-card"><span>✺</span><div><h3>Always a work in progress.</h3><p>New milestones will appear here.</p></div></div>}</section></div>
-        <section id="contact" data-nav="Contact" className="section contact-section"><Heading number="08" title="Get in touch" subtitle="For roles, projects, or a conversation about my work."/><div className="contact-layout"><div className="contact-copy"><h3>Have a role or<br/><span>project in mind?</span></h3><p>I’m looking for opportunities in software development and data analytics. Send me a message or get in touch by email.</p><a className="contact-link" href={github} target="_blank" rel="noreferrer"><span className="round-icon"><Icon name="github"/></span><span><small>FIND ME ON GITHUB</small><b>{profile.github.replace(/^https?:\/\//, "")} <Icon name="external" size={14}/></b></span></a><a className="contact-link" href="https://www.linkedin.com/in/muhammad-nazir-bin-samaan" target="_blank" rel="noopener noreferrer"><span className="round-icon"><Icon name="linkedin"/></span><span><small>CONNECT ON LINKEDIN</small><b>Nazir Samaan <Icon name="external" size={14}/></b></span></a>{profile.email&&<a className="contact-link" href={`mailto:${encodeURIComponent(profile.email)}`}><span className="round-icon"><Icon name="mail"/></span><b>{profile.email}</b></a>}{profile.phone&&<a className="contact-link" href={`tel:${profile.phone.replace(/[^+0-9]/g, "")}`}><span className="round-icon"><Icon name="phone"/></span><span><small>PHONE</small><b>{profile.phone}</b></span></a>}</div><ContactForm email={profile.email}/></div></section>
-      </div>
-    </main><footer><div className="container footer-inner"><a className="brand" href="#home">Nazir Samaan</a><span>Built with curiosity. Designed with purpose.</span><small>© {new Date().getFullYear()} {profile.name}</small><a href="#home" className="back-top" aria-label="Back to top">↑</a></div></footer>
-    {selected&&<div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget)setSelected(null);}}><div className="project-dialog" role="dialog" aria-modal="true" aria-labelledby="project-title"><button className="dialog-close" ref={modalClose} onClick={()=>setSelected(null)} aria-label="Close project details"><Icon name="close"/></button><div className="dialog-hero"><ProjectVisual type={selected.visual} image={selected.image} title={selected.title}/><div><span className="eyebrow">{selected.isConcept ? "PROJECT CONCEPT" : "PROJECT"} / {selected.number}</span><h2 id="project-title">{selected.title}</h2><div className="tags">{selected.tags.map(t=><i key={t}>{t}</i>)}</div><p>{selected.description}</p><a className="button small" href={safeUrl(selected.sourceUrl) || `${github}?tab=repositories`} target="_blank" rel="noreferrer">Explore GitHub <Icon name="github" size={17}/></a>{safeUrl(selected.liveUrl)&&<a className="button small outline" href={safeUrl(selected.liveUrl)} target="_blank" rel="noreferrer">Live demo ↗</a>}</div></div><div className="dialog-body"><div className="detail-tabs" role="tablist" aria-label="Project details">{['Overview','Features','Technologies'].map(t=><button key={t} role="tab" id={`tab-${t}`} aria-controls="project-panel" aria-selected={tab===t} onClick={()=>setTab(t)}>{t==='Overview'?'◈':t==='Features'?'▤':'⌘'} {t}</button>)}</div><div role="tabpanel" id="project-panel" aria-labelledby={`tab-${tab}`}><h3>{tab}</h3>{tab==='Overview'?<><p>{selected.description}</p>{selected.isConcept&&<p className="demo-note">This is a showcase concept. The preview illustrates the intended interface.</p>}<ProjectVisual type={selected.visual} image={selected.image} title={selected.title}/></>:tab==='Features'?<ul className="feature-list">{selected.features.map(f=><li key={f}><span>✓</span>{f}</li>)}</ul>:<><p>A proposed toolkit for this concept.</p><div className="tags large-tags">{selected.tags.map(t=><i key={t}>{t}</i>)}</div></>}</div></div></div></div>}
-  </div>;
-}
 const Admin = lazy(() => import('./admin/Admin'));
-function App() {
-  const [route, setRoute] = useState(() => window.location.hash);
-  useEffect(() => { const change = () => setRoute(window.location.hash); window.addEventListener('hashchange', change); return () => window.removeEventListener('hashchange', change); }, []);
-  const isAdmin = route === '#/admin' || /^\/admin\/?$/.test(window.location.pathname);
-  return isAdmin ? <Suspense fallback={<div className="site admin-loading">Loading…</div>}><Admin /></Suspense> : <Portfolio />;
+
+const NAV = [
+    { id: 'about', label: 'About' },
+    { id: 'work', label: 'Work' },
+    { id: 'skills', label: 'Skills' },
+    { id: 'experience', label: 'Experience' },
+    { id: 'contact', label: 'Contact' }
+];
+
+function Kicker({ children }) {
+    return <span className="kicker mono">{children}</span>;
 }
-export default App;
+
+function Section({ id, index, title, lede, children }) {
+    return (
+        <section id={id} data-nav={id} className="section">
+            <div className="section-head">
+                <Kicker>{index} · {title}</Kicker>
+                <h2>{title}</h2>
+                {lede && <p className="lede">{lede}</p>}
+            </div>
+            {children}
+        </section>
+    );
+}
+
+export default function App() {
+    const { content } = usePortfolioContent();
+    const { profile, projects, skills, experience, education, certifications, cv } = content;
+    const github = safeUrl(profile.github) || 'https://github.com';
+    const cvUrl = safeUrl(cv.url) || `${process.env.PUBLIC_URL || ''}/NazirSamaan_CV.pdf`;
+
+    const [light, setLight] = useState(() => {
+        try {
+            const saved = localStorage.getItem('portfolio-theme');
+            if (saved === 'light' || saved === 'dark') return saved === 'light';
+        } catch { /* storage may be unavailable */ }
+        return !window.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
+    });
+    const [reader, setReader] = useState(false);
+    const [terminal, setTerminal] = useState(false);
+    const [palette, setPalette] = useState(false);
+    const [active, setActive] = useState('home');
+    const [toast, setToast] = useState('');
+    const toastTimer = useRef(null);
+
+    useEffect(() => {
+        document.documentElement.dataset.theme = light ? 'light' : 'dark';
+        try { localStorage.setItem('portfolio-theme', light ? 'light' : 'dark'); } catch { /* keep toggle usable */ }
+    }, [light]);
+
+    const notify = useCallback((text) => {
+        setToast(text);
+        clearTimeout(toastTimer.current);
+        toastTimer.current = setTimeout(() => setToast(''), 2200);
+    }, []);
+
+    const navigate = useCallback((id) => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, []);
+
+    const scatter = useCallback(() => {
+        window.dispatchEvent(new CustomEvent('desk-toy:scatter'));
+    }, []);
+
+    const copyEmail = useCallback(async () => {
+        const ok = await copyText(profile.email);
+        notify(ok ? 'Email copied to clipboard' : profile.email);
+    }, [profile.email, notify]);
+
+    /* highlight the section currently on screen */
+    useEffect(() => {
+        const ids = ['home', 'about', 'work', 'skills', 'experience', 'education', 'contact'];
+        const onScroll = () => {
+            let current = 'home';
+            for (const id of ids) {
+                const el = document.getElementById(id);
+                if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.4) current = id;
+            }
+            setActive(current);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
+
+    // global keyboard shortcuts
+    useEffect(() => {
+        const onKey = (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                setPalette((v) => !v);
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
+    const actions = useMemo(() => [
+        { id: 'work', label: 'Go to Selected work', group: 'Navigate', icon: <Icon name="arrow" size={16} />, run: () => navigate('work') },
+        { id: 'about', label: 'Go to About', group: 'Navigate', icon: <Icon name="arrow" size={16} />, run: () => navigate('about') },
+        { id: 'skills', label: 'Go to Skills', group: 'Navigate', icon: <Icon name="arrow" size={16} />, run: () => navigate('skills') },
+        { id: 'experience', label: 'Go to Experience', group: 'Navigate', icon: <Icon name="arrow" size={16} />, run: () => navigate('experience') },
+        { id: 'contact', label: 'Go to Contact', group: 'Navigate', icon: <Icon name="arrow" size={16} />, run: () => navigate('contact') },
+        { id: 'theme', label: light ? 'Switch to dark' : 'Switch to light', group: 'Theme', icon: <Icon name={light ? 'moon' : 'sun'} size={16} />, run: () => setLight(!light) },
+        { id: 'reader', label: reader ? 'Turn off reader mode' : 'Turn on reader mode', group: 'Theme', icon: <Icon name="scan" size={16} />, run: () => setReader(!reader) },
+        { id: 'terminal', label: 'Open terminal', group: 'Tools', icon: <Icon name="terminal" size={16} />, run: () => setTerminal(true) },
+        { id: 'play', label: 'Toss the blocks', group: 'Tools', icon: <Icon name="sparkle" size={16} />, run: scatter },
+        { id: 'email', label: 'Copy email address', group: 'Tools', icon: <Icon name="mail" size={16} />, run: copyEmail },
+        { id: 'github', label: 'Open GitHub', group: 'Links', icon: <Icon name="github" size={16} />, run: () => window.open(github, '_blank', 'noopener') }
+    ], [light, reader, navigate, scatter, copyEmail, github]);
+
+    const groupedSkills = useMemo(() => {
+        const map = {};
+        skills.forEach((s) => {
+            (map[s.category] || (map[s.category] = [])).push(s);
+        });
+        return Object.entries(map);
+    }, [skills]);
+
+    return (
+        <div className="site">
+            <header className="header">
+                <a className="brand" href="#home" onClick={(e) => { e.preventDefault(); navigate('home'); }}>
+                    <span className="brand-mark" aria-hidden="true">NS</span>
+                    <span className="brand-name">Nazir Samaan</span>
+                </a>
+
+                <nav className="nav" aria-label="Main navigation">
+                    {NAV.map((n) => (
+                        <a key={n.id} href={`#${n.id}`} className={active === n.id ? 'active' : ''}
+                            onClick={(e) => { e.preventDefault(); navigate(n.id); }}>{n.label}</a>
+                    ))}
+                </nav>
+
+                <div className="nav-actions">
+                    <button type="button" className="tool-btn mono" aria-pressed={reader} title="Reader mode"
+                        onClick={() => setReader(!reader)}>
+                        <Icon name="scan" size={16} />
+                        <span className="tool-btn-label">{reader ? 'Play' : 'Read'}</span>
+                    </button>
+                    <button type="button" className="icon-btn" aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'}
+                        onClick={() => setLight(!light)}>
+                        <Icon name={light ? 'moon' : 'sun'} size={17} />
+                    </button>
+                    <button type="button" className="icon-btn" aria-label="Open terminal" onClick={() => setTerminal(true)}>
+                        <Icon name="terminal" size={17} />
+                    </button>
+                    <button type="button" className="kbd-btn mono" onClick={() => setPalette(true)}>
+                        ⌘K
+                    </button>
+                </div>
+            </header>
+
+            <main>
+                {/* ---------- HERO ---------- */}
+                {reader ? (
+                    <section id="home" data-nav="home" className="hero hero-reader">
+                        <Kicker>{profile.availability}</Kicker>
+                        <h1 className="hero-name">{profile.name}</h1>
+                        <p className="hero-role">{profile.role}</p>
+                        <p className="hero-tagline">{profile.tagline}</p>
+                        <div className="hero-actions">
+                            <a className="btn" href="#work" onClick={(e) => { e.preventDefault(); navigate('work'); }}>See my work <Icon name="down" size={16} /></a>
+                            <a className="btn ghost" href="#contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }}>Get in touch</a>
+                        </div>
+                    </section>
+                ) : (
+                    <section id="home" data-nav="home" className="hero">
+                        <div className="hero-copy">
+                            <Kicker><span className="pulse" aria-hidden="true" /> {profile.availability}</Kicker>
+                            <h1 className="hero-name">{profile.firstName}<br />{profile.lastName}</h1>
+                            <p className="hero-role">{profile.role}</p>
+                            <p className="hero-tagline">{profile.tagline}</p>
+                            <div className="hero-actions">
+                                <a className="btn" href="#work" onClick={(e) => { e.preventDefault(); navigate('work'); }}>See my work <Icon name="down" size={16} /></a>
+                                <a className="btn ghost" href="#contact" onClick={(e) => { e.preventDefault(); navigate('contact'); }}>Get in touch</a>
+                            </div>
+                            <div className="hero-meta mono">
+                                <span><Icon name="pin" size={14} /> {profile.location}</span>
+                                <span><Icon name="mail" size={14} /> {profile.email}</span>
+                            </div>
+                        </div>
+
+                        <div className="hero-toy">
+                            <div className="toy-frame">
+                                <div className="toy-head">
+                                    <span className="mono">desk_toy.exe</span>
+                                    <button type="button" className="btn small" onClick={scatter}>Toss <Icon name="sparkle" size={14} /></button>
+                                </div>
+                                <div className="toy-stage">
+                                    <DeskToy theme={light ? 'light' : 'dark'} />
+                                </div>
+                                <div className="toy-hint mono">drag the blocks · they fall &amp; bounce</div>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {/* ---------- ABOUT ---------- */}
+                <Section id="about" index="01" title="About me" lede="The short version, told straight.">
+                    <div className="about-grid">
+                        <div className="about-portrait">
+                            {safeImageUrl(profile.aboutImage) && <img src={safeImageUrl(profile.aboutImage)} alt={`${profile.name} in graduation robes`} loading="lazy" />}
+                        </div>
+                        <div className="about-copy">
+                            <h3>{profile.aboutTitle}</h3>
+                            <p>{profile.bio}</p>
+                            <p>{profile.bioExtra}</p>
+                            <ul className="facts">
+                                <li><span className="mono fact-k">based in</span><span>{profile.location}</span></li>
+                                <li><span className="mono fact-k">focus</span><span>{profile.focus}</span></li>
+                                <li><span className="mono fact-k">status</span><span>{profile.availability}</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                </Section>
+
+                {/* ---------- WORK ---------- */}
+                <Projects projects={projects} github={github} />
+
+                {/* ---------- SKILLS ---------- */}
+                <Section id="skills" index="03" title="Skills" lede="What I reach for, most days.">
+                    <div className="skill-groups">
+                        {groupedSkills.map(([category, list]) => (
+                            <div key={category} className="skill-group">
+                                <h3 className="mono">{category}</h3>
+                                <ul className="skill-chips">
+                                    {list.map((s) => <li key={s.id} className="skill-chip mono">{s.name}</li>)}
+                                </ul>
+                            </div>
+                        ))}
+                    </div>
+                </Section>
+
+                {/* ---------- EXPERIENCE ---------- */}
+                <Section id="experience" index="04" title="Experience" lede="Places I've actually worked, and what I did there.">
+                    <div className="roles">
+                        {experience.map((item) => (
+                            <article key={item.id} className="role">
+                                <div className="role-meta">
+                                    <span className="mono role-period">{item.period}</span>
+                                    <h3>{item.title}</h3>
+                                    <p className="role-org">{item.organization}</p>
+                                </div>
+                                <div className="role-body">
+                                    {experienceParagraphs(item).map((para, i) => <p key={i}>{para}</p>)}
+                                    {item.tags.length > 0 && (
+                                        <span className="card-tags">{item.tags.slice(0, 6).map((t) => <i key={t}>{t}</i>)}</span>
+                                    )}
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                </Section>
+
+                {/* ---------- EDUCATION ---------- */}
+                <Section id="education" index="05" title="Education & training" lede="The paper trail.">
+                    <div className="edu-list">
+                        {education.map((item) => (
+                            <article key={item.id} className="edu-card">
+                                <span className="mono edu-period">{item.period}</span>
+                                <h3>{item.title}</h3>
+                                <p className="role-org">{item.institution}</p>
+                                <p>{item.description}</p>
+                            </article>
+                        ))}
+                        {certifications.map((item) => (
+                            <article key={item.id} className="edu-card cert">
+                                <span className="mono edu-period">{item.year}</span>
+                                <h3>{item.title}</h3>
+                                <p className="role-org">{item.issuer}</p>
+                                <p>{item.description}</p>
+                            </article>
+                        ))}
+                    </div>
+                </Section>
+
+                {/* ---------- CONTACT ---------- */}
+                <Section id="contact" index="06" title="Get in touch" lede="The fastest way to reach me is email — one click, it's copied.">
+                    <div className="contact-grid">
+                        <div className="contact-aside">
+                            <button type="button" className="copy-email" onClick={copyEmail}>
+                                <span className="copy-email-ico"><Icon name="mail" size={20} /></span>
+                                <span className="copy-email-text">
+                                    <small className="mono">EMAIL</small>
+                                    <b>{profile.email}</b>
+                                </span>
+                                <span className="copy-email-action mono"><Icon name="copy" size={15} /> copy</span>
+                            </button>
+                            <div className="contact-links">
+                                <a href={github} target="_blank" rel="noreferrer"><Icon name="github" size={16} /> GitHub</a>
+                                <a href="https://www.linkedin.com/in/muhammad-nazir-bin-samaan" target="_blank" rel="noopener noreferrer"><Icon name="linkedin" size={16} /> LinkedIn</a>
+                                {profile.phone && <a href={`tel:${profile.phone.replace(/[^+0-9]/g, '')}`}><Icon name="phone" size={16} /> {profile.phone}</a>}
+                                {cvUrl && <a href={cvUrl} target="_blank" rel="noopener noreferrer"><Icon name="external" size={16} /> CV</a>}
+                            </div>
+                        </div>
+                        <div className="contact-form-wrap">
+                            <ContactForm email={profile.email} />
+                        </div>
+                    </div>
+                </Section>
+            </main>
+
+            <footer className="footer">
+                <div className="footer-inner">
+                    <span className="mono">© {new Date().getFullYear()} {profile.name}</span>
+                    <span className="mono">built by hand · no template</span>
+                    <a href="#home" className="mono back-top" onClick={(e) => { e.preventDefault(); navigate('home'); }}>↑ top</a>
+                </div>
+            </footer>
+
+            {terminal && (
+                <Terminal
+                    onClose={() => setTerminal(false)}
+                    onNavigate={navigate}
+                    onToggleTheme={() => setLight(!light)}
+                    onScatter={scatter}
+                    email={profile.email}
+                    name={profile.name}
+                    role={profile.role}
+                />
+            )}
+
+            <Palette open={palette} onClose={() => setPalette(false)} actions={actions} />
+
+            {toast && <div className="toast mono" role="status">{toast}</div>}
+
+            <Suspense fallback={null}>
+                <AdminRoute />
+            </Suspense>
+        </div>
+    );
+}
+
+function AdminRoute() {
+    const [route, setRoute] = useState(() => window.location.hash);
+    useEffect(() => {
+        const change = () => setRoute(window.location.hash);
+        window.addEventListener('hashchange', change);
+        return () => window.removeEventListener('hashchange', change);
+    }, []);
+    const isAdmin = route === '#/admin';
+    return isAdmin ? <Admin /> : null;
+}
