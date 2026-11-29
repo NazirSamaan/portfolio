@@ -22,11 +22,10 @@ const MAX_SPEED = 18;
 const BOOST_SPEED = 30;
 const ACCEL = 32;
 const BRAKE = 48;
+const TURN = 3.4;
 const ROVER_RADIUS = 1.05;
 const SPAWN = [-7, -5];
 const SPAWN_HEADING = Math.atan2(7, 5); // facing base camp
-const FIXED_DT = 1 / 60;
-const STEER_RATE = 2.6;
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
     color, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0.05,
@@ -46,8 +45,6 @@ export default class Reserve3D {
         this.currentZone = null;
         this.zoneCooldown = 0;
         this.paused = true;
-        this.accumulator = 0;
-        this._cameraLook = new THREE.Vector3();
 
         this.props = [];
         this.particles = [];
@@ -111,7 +108,7 @@ export default class Reserve3D {
         this.roverMat = new CANNON.Material('rover');
         this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.crateMat, { friction: 0.6, restitution: 0.25 }));
         this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.barrelMat, { friction: 0.3, restitution: 0.3 }));
-        this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.roverMat, { friction: 0.4, restitution: 0.08 }));
+        this.physicsWorld.addContactMaterial(new CANNON.ContactMaterial(this.groundMat, this.roverMat, { friction: 0, restitution: 0 }));
         const groundBody = new CANNON.Body({ mass: 0, material: this.groundMat, shape: new CANNON.Plane() });
         groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
         groundBody.position.y = 0;
@@ -129,7 +126,6 @@ export default class Reserve3D {
             SPAWN[1] - Math.cos(SPAWN_HEADING) * 9
         );
         this.camera.lookAt(SPAWN[0] + Math.sin(SPAWN_HEADING) * 7, 1.2, SPAWN[1] + Math.cos(SPAWN_HEADING) * 7);
-        this._cameraLook.set(SPAWN[0] + Math.sin(SPAWN_HEADING) * 7, 1.2, SPAWN[1] + Math.cos(SPAWN_HEADING) * 7);
     }
 
     /* -------------------------------------------------------- world */
@@ -369,9 +365,10 @@ export default class Reserve3D {
             material: this.roverMat,
             shape: new CANNON.Cylinder(ROVER_RADIUS, ROVER_RADIUS, 0.9, 10),
             position: new CANNON.Vec3(SPAWN[0], 0.45, SPAWN[1]),
-            angularDamping: 0.7,
-            linearDamping: 0.4
+            angularDamping: 0.95,
+            linearDamping: 0
         });
+        this.roverBody.fixedRotation = true;
         this.roverBody.allowSleep = false;
         this.physicsWorld.addBody(this.roverBody);
 
@@ -564,11 +561,8 @@ export default class Reserve3D {
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
         };
         this._keyup = (e) => this.keys.delete(e.code);
-        this._blur = () => this.keys.clear();
         window.addEventListener('keydown', this._keydown);
         window.addEventListener('keyup', this._keyup);
-        window.addEventListener('blur', this._blur);
-        document.addEventListener('visibilitychange', this._blur);
     }
 
     _readInput() {
@@ -635,9 +629,7 @@ export default class Reserve3D {
         this.input.driveTarget = null;
         if (this.roverBody) {
             this.roverBody.position.set(z.position[0], 0.45, z.position[1]);
-            this.roverBody.quaternion.setFromEuler(0, z.heading, 0);
             this.roverBody.velocity.set(0, 0, 0);
-            this.roverBody.angularVelocity.set(0, 0, 0);
         }
         this._emit(z.position[0], 0.4, z.position[1], '#dff7ff', 20, 4);
         this._spawnRipple(z.position[0], z.position[1]);
@@ -647,19 +639,12 @@ export default class Reserve3D {
     /* -------------------------------------------------------- update */
 
     _tick = () => {
-        const rawDt = this.clock.getDelta();
-        const dt = Math.min(rawDt, 0.05);
-        this.accumulator += dt;
-        while (this.accumulator >= FIXED_DT) {
-            if (!this.paused) {
-                this._readInput();
-                this._controlRover(FIXED_DT);
-                this.physicsWorld.step(FIXED_DT);
-                this._syncRover(FIXED_DT);
-            }
-            this.accumulator -= FIXED_DT;
-        }
+        const dt = Math.min(this.clock.getDelta(), 0.05);
         if (!this.paused) {
+            this._readInput();
+            this._controlRover(dt);
+            this.physicsWorld.step(1 / 60, dt, 3);
+            this._syncRover(dt);
             this._syncProps();
             this._updateParticles(dt);
             this._updateZones(dt);
@@ -677,7 +662,6 @@ export default class Reserve3D {
             this.input.steer = 0;
             this.input.throttle = 0;
         }
-        this.accumulator = 0;
         this.clock.getDelta(); // drain the accumulated frame time
     }
 
@@ -691,10 +675,31 @@ export default class Reserve3D {
         const smooth = Math.abs(this.steerSmooth) < 0.02 ? 0 : this.steerSmooth;
         this.input.steer = smooth;
 
-        // start from the body's actual position and read its yaw as heading
+        // start from the physics body's actual position
         this.roverPos.x = this.roverBody.position.x;
         this.roverPos.z = this.roverBody.position.z;
-        this.roverHeading = 2 * Math.atan2(this.roverBody.quaternion.y, this.roverBody.quaternion.w);
+
+        // tap-to-drive: steer toward the tapped point
+        if (this.input.driveTarget && !this.joystick) {
+            const dx = this.input.driveTarget.x - this.roverPos.x;
+            const dz = this.input.driveTarget.y - this.roverPos.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 1.2) {
+                this.input.driveTarget = null;
+                this.input.driveTimer = 0;
+            } else {
+                const want = Math.atan2(dx, dz);
+                let diff = want - this.roverHeading;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                this.roverHeading += THREE.MathUtils.clamp(diff, -TURN * dt, TURN * dt);
+                this.input.steer = THREE.MathUtils.clamp(diff, -1, 1);
+            }
+        } else {
+            const dir = throttle < 0 ? -1 : 1;
+            const ratio = Math.abs(this.roverSpeed) / BOOST_SPEED;
+            this.roverHeading -= smooth * TURN * dt * dir * (1 - ratio * 0.35);
+        }
 
         const cap = this.input.boost ? BOOST_SPEED : MAX_SPEED;
         if (throttle > 0) {
@@ -702,21 +707,22 @@ export default class Reserve3D {
         } else if (throttle < 0) {
             this.roverSpeed -= (this.roverSpeed > 0 ? BRAKE : ACCEL) * dt;
         } else {
-            this.roverSpeed *= Math.exp(-3.5 * dt); // natural coast
+            this.roverSpeed *= Math.pow(0.9, dt * 60); // coasting drag
         }
         this.roverSpeed = THREE.MathUtils.clamp(this.roverSpeed, -BOOST_SPEED * 0.5, cap);
 
-        // drive along the forward vector + steer via angular velocity
         const fx = Math.sin(this.roverHeading);
         const fz = Math.cos(this.roverHeading);
-        this.roverBody.velocity.set(fx * this.roverSpeed, 0, fz * this.roverSpeed);
-        this.roverBody.angularVelocity.set(0, -smooth * STEER_RATE, 0);
+        const drift = smooth * Math.abs(this.roverSpeed) * 0.24;
+        this.roverPos.x += (fx * this.roverSpeed - fz * drift) * dt;
+        this.roverPos.z += (fz * this.roverSpeed + fx * drift) * dt;
 
-        // island boundary: push back inward via velocity (no body position writes)
-        const r = Math.hypot(this.roverBody.position.x, this.roverBody.position.z);
+        // island boundary (soft)
+        const r = Math.hypot(this.roverPos.x, this.roverPos.z);
         if (r > ISLAND_RADIUS - 1) {
             const n = r || 1;
-            this.roverBody.velocity.set((-this.roverBody.position.x / n) * 7, 0, (-this.roverBody.position.z / n) * 7);
+            this.roverPos.x *= (ISLAND_RADIUS - 1) / n;
+            this.roverPos.z *= (ISLAND_RADIUS - 1) / n;
             this.roverSpeed *= 0.4;
         }
 
@@ -735,6 +741,14 @@ export default class Reserve3D {
             this.dustTimer = 0.2;
         }
         this.dustTimer = (this.dustTimer || 0) - dt;
+
+        // drive the rigid body toward the intended position
+        this.roverBody.velocity.set(
+            (this.roverPos.x - this.roverBody.position.x) / dt,
+            0,
+            (this.roverPos.z - this.roverBody.position.z) / dt
+        );
+        this.roverBody.angularVelocity.set(0, 0, 0);
 
         // zone proximity: open on entry, close on exit
         this.zoneCooldown -= dt;
@@ -757,22 +771,19 @@ export default class Reserve3D {
     }
 
     _syncRover(dt) {
-        // read the body (no writes): heading from yaw, position for visuals
-        this.roverHeading = 2 * Math.atan2(this.roverBody.quaternion.y, this.roverBody.quaternion.w);
+        this.roverBody.position.y = 0.45; // keep the collider on the ground
         this.roverPos.x = this.roverBody.position.x;
         this.roverPos.z = this.roverBody.position.z;
+        this.roverBody.quaternion.set(0, 0, 0, 1); // keep upright
 
         this.rover.position.set(this.roverPos.x, 0, this.roverPos.z);
         this.rover.rotation.y = this.roverHeading;
         this.bodyBob += dt * Math.abs(this.roverSpeed) * 3;
-        this.rover.position.y = Math.abs(Math.sin(this.bodyBob)) * 0.04;
+        this.rover.position.y = Math.abs(Math.sin(this.bodyBob)) * 0.05;
         const steer = this.input.steer;
-        this.rover.rotation.z = -steer * 0.1 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
-
-        // wheel spin + damped front-wheel steering on child meshes only
+        this.rover.rotation.z = -steer * 0.12 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
         this.wheels.forEach((w) => { w.rotation.x += this.roverSpeed * dt * 3; });
-        const steerK = 1 - Math.exp(-12 * dt);
-        this.frontPivots.forEach((p) => { p.rotation.y = THREE.MathUtils.lerp(p.rotation.y, -steer * 0.45, steerK); });
+        this.frontPivots.forEach((p) => { p.rotation.y = -steer * 0.45; });
     }
 
     _inRiver() {
@@ -849,28 +860,27 @@ export default class Reserve3D {
         const h = this.roverHeading;
         const back = 6.5 + s * 0.12;
         const height = 3.8 + s * 0.06;
-        const desiredPos = new THREE.Vector3(
+        const desired = new THREE.Vector3(
             this.roverPos.x - Math.sin(h) * back,
             height,
             this.roverPos.z - Math.cos(h) * back
         );
-        const desiredLook = new THREE.Vector3(
+        if (this._snapCamera) {
+            this.camera.position.copy(desired);
+            this._snapCamera = 0;
+        } else {
+            this.camera.position.lerp(desired, 1 - Math.pow(0.0001, dt));
+        }
+        this.camera.lookAt(
             this.roverPos.x + Math.sin(h) * 7,
             1.2,
             this.roverPos.z + Math.cos(h) * 7
         );
-        const alpha = 1 - Math.exp(-8 * dt);
-        if (this._snapCamera) {
-            this.camera.position.copy(desiredPos);
-            this._cameraLook.copy(desiredLook);
-            this._snapCamera = 0;
-        } else {
-            this.camera.position.lerp(desiredPos, alpha);
-            this._cameraLook.lerp(desiredLook, alpha);
+        const fov = 56 + s * 1.1;
+        if (Math.abs(this.camera.fov - fov) > 0.05) {
+            this.camera.fov = fov;
+            this.camera.updateProjectionMatrix();
         }
-        this.camera.lookAt(this._cameraLook);
-        this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, 56 + s * 1.1, 1 - Math.exp(-8 * dt));
-        this.camera.updateProjectionMatrix();
     }
 
     /* -------------------------------------------------------- resize / dispose */
@@ -891,8 +901,6 @@ export default class Reserve3D {
         this.resizeObserver.disconnect();
         window.removeEventListener('keydown', this._keydown);
         window.removeEventListener('keyup', this._keyup);
-        window.removeEventListener('blur', this._blur);
-        document.removeEventListener('visibilitychange', this._blur);
         this.renderer.dispose();
         this.scene.traverse((o) => {
             if (o.geometry) o.geometry.dispose();
