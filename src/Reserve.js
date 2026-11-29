@@ -17,7 +17,10 @@ export default function Reserve() {
     useEffect(() => {
         let engine = null;
         try {
-            engine = new Reserve3D(mountRef.current, { onZone: (id) => setZoneId(id) });
+            engine = new Reserve3D(mountRef.current, {
+                onZone: (id) => setZoneId(id),
+                onZoneExit: (id) => setZoneId((cur) => (cur === id ? null : cur))
+            });
             engineRef.current = engine;
         } catch (err) {
             setWebglError(true);

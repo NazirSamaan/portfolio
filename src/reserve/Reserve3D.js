@@ -32,9 +32,10 @@ const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
 });
 
 export default class Reserve3D {
-    constructor(container, { onZone, onReady } = {}) {
+    constructor(container, { onZone, onZoneExit, onReady } = {}) {
         this.container = container;
         this.onZone = onZone || (() => {});
+        this.onZoneExit = onZoneExit || (() => {});
         this.onReady = onReady || (() => {});
 
         this.clock = new THREE.Clock();
@@ -610,7 +611,7 @@ export default class Reserve3D {
         this.rover.rotation.z = -steer * 0.1 * (Math.abs(this.roverSpeed) > 0.3 ? 1 : 0);
         this.wheels.forEach((w) => { w.rotation.x += this.roverSpeed * dt * 3; });
 
-        // zone proximity
+        // zone proximity: open on entry, close on exit
         this.zoneCooldown -= dt;
         this.zoneRefs.forEach((zr) => {
             const d = Math.hypot(zr.pos.x - this.roverPos.x, zr.pos.z - this.roverPos.z);
@@ -618,10 +619,16 @@ export default class Reserve3D {
                 this.currentZone = zr.id;
                 this.zoneCooldown = 1.2;
                 this.onZone(zr.id);
-            } else if (d > 5 && this.currentZone === zr.id) {
-                this.currentZone = null;
             }
         });
+        if (this.currentZone) {
+            const zr = this.zoneRefs.find((z) => z.id === this.currentZone);
+            const d = zr ? Math.hypot(zr.pos.x - this.roverPos.x, zr.pos.z - this.roverPos.z) : 999;
+            if (d > 2.6) {
+                this.onZoneExit(this.currentZone);
+                this.currentZone = null;
+            }
+        }
     }
 
     _inRiver() {
