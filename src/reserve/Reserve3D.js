@@ -663,6 +663,7 @@ export default class Reserve3D {
 
     setJoystick(x, y) { this.joystick = { x, y }; }
     clearJoystick() { this.joystick = null; }
+    jump() { this.jumpQueued = true; }
 
     tapDrive(worldX, worldZ) {
         this.input.driveTarget = new THREE.Vector2(worldX, worldZ);

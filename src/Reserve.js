@@ -146,6 +146,10 @@ export default function Reserve() {
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
+    const JOY_DEADZONE = 0.16;
+    const JOY_CURVE = 1.3;
+    const JOY_TRAVEL = 30; // px the thumb moves from centre
+
     const joyStart = (e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         applyJoy(e);
@@ -158,12 +162,27 @@ export default function Reserve() {
         let dy = (e.clientY - cy) / (rect.height / 2);
         const len = Math.hypot(dx, dy);
         if (len > 1) { dx /= len; dy /= len; }
-        engineRef.current?.setJoystick(dx, -dy);
-        if (thumbRef.current) thumbRef.current.style.transform = `translate(${dx * 26}px, ${-dy * 26}px)`;
+
+        // circular deadzone + gentle response curve = precise, drift-free control
+        let ox = 0; let oy = 0;
+        const mag = Math.min(1, Math.hypot(dx, dy));
+        if (mag > JOY_DEADZONE) {
+            const t = (mag - JOY_DEADZONE) / (1 - JOY_DEADZONE);
+            const s = Math.pow(t, JOY_CURVE);
+            ox = (dx / mag) * s;
+            oy = (dy / mag) * s;
+        }
+
+        engineRef.current?.setJoystick(ox, -oy);
+        if (thumbRef.current) thumbRef.current.style.transform = `translate(${ox * JOY_TRAVEL}px, ${-oy * JOY_TRAVEL}px)`;
     };
     const joyEnd = () => {
         engineRef.current?.clearJoystick();
         if (thumbRef.current) thumbRef.current.style.transform = 'translate(0,0)';
+    };
+    const doJump = (e) => {
+        e.preventDefault();
+        engineRef.current?.jump();
     };
 
     return (
@@ -360,6 +379,7 @@ export default function Reserve() {
                 onPointerCancel={joyEnd}>
                 <div className="joy-base"><span className="joy-thumb" ref={thumbRef} /></div>
             </div>
+            <button type="button" className="reserve-jump" onPointerDown={doJump} aria-label="Jump">⬆</button>
 
             {menuOpen && (
                 <div className="menu-backdrop" onClick={resume}>
@@ -376,9 +396,9 @@ export default function Reserve() {
                             <h2>Controls</h2>
                             <ul>
                                 <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — drive &amp; steer</li>
-                                <li><kbd>Shift</kbd> boost</li>
+                                <li><kbd>Shift</kbd> boost · <kbd>Space</kbd> jump</li>
                                 <li><kbd>1</kbd>–<kbd>5</kbd> fast travel · <kbd>Esc</kbd> pause</li>
-                                <li>mobile — joystick to drive</li>
+                                <li>mobile — joystick to drive · ⬆ button to jump</li>
                             </ul>
                         </div>
 
