@@ -248,7 +248,17 @@
     padding-bottom: 14px;
 }
 .hero-head .no { color: var(--accent); font-size: 13px; }
-.hero-stamp { font-size: 12px; color: var(--muted); letter-spacing: .12em; }
+.stamp {
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    border: 1.5px solid var(--accent);
+    padding: 4px 10px;
+    border-radius: 2px;
+    transform: rotate(-2deg);
+    display: inline-block;
+}
 
 .hero-copy { grid-area: copy; align-self: center; max-width: 560px; }
 .hero-name {
@@ -260,6 +270,7 @@
 }
 .hero-role { font-family: var(--mono); font-size: 15px; color: var(--accent); margin-bottom: 18px; }
 .hero-tagline { color: var(--muted); font-size: 16px; line-height: 1.7; max-width: 440px; }
+.hero-note { font-size: 12px; color: var(--muted); margin-top: 14px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 
 .hero-toy { grid-area: toy; align-self: end; min-width: 0; }
@@ -357,6 +368,7 @@
 /* ---------------- work: index rows + inspector ---------------- */
 
 .project-list { border-top: 2px solid var(--ink); }
+.note { font-size: 12px; color: var(--muted); margin: 0 0 18px; }
 
 .project-row {
     display: grid;
@@ -650,6 +662,17 @@
 .demo-track span.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .demo-foot { font-size: 11px; color: var(--muted); }
 
+/* ---------------- colophon ---------------- */
+
+.colophon { max-width: 1280px; padding: 56px 56px 0; }
+.colophon-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 16px; }
+.colophon-head .no { color: var(--accent); }
+.colophon-head h3 { font-size: 22px; letter-spacing: -.02em; }
+.colophon-grid { display: grid; gap: 12px; max-width: 760px; }
+.colophon-grid p { color: var(--muted); line-height: 1.7; font-size: 14px; }
+.colophon-grid a { color: var(--accent); }
+.colophon-meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
 /* ---------------- footer ---------------- */
 
 .footer { border-top: 2px solid var(--ink); padding: 28px 56px; }
@@ -844,6 +867,7 @@
     .project-row .open { padding-top: 0; }
 
     .footer { padding: 24px 22px; }
+    .colophon { padding: 40px 22px 0; }
 }
 
 @media (max-width: 560px) {

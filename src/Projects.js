@@ -30,6 +30,8 @@ export default function Projects({ projects, github }) {
                 <p className="lede">An index of what I've built. Click a row to open the inspector.</p>
             </div>
 
+            <p className="note mono">{'// shipped means it ran in production — concept means I built it to prove the approach'}</p>
+
             <div className="project-list">
                 {projects.map((p) => (
                     <button key={p.id} type="button" className="project-row" onClick={() => setSelected(p)}>

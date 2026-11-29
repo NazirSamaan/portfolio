@@ -196,7 +196,7 @@ export default function App() {
                 <section id="home" data-nav="home" className={reader ? 'hero hero-reader' : 'hero'}>
                     <div className="hero-head">
                         <span className="no mono">00 · Index</span>
-                        <span className="hero-stamp mono">PORTFOLIO — {new Date().getFullYear()}</span>
+                        <span className="stamp mono">built by hand · no template</span>
                     </div>
 
                     <div className="hero-copy">
@@ -204,6 +204,7 @@ export default function App() {
                         <h1 className="hero-name">{profile.firstName}<br />{profile.lastName}</h1>
                         <p className="hero-role">{profile.role}</p>
                         <p className="hero-tagline">{profile.tagline}</p>
+                        <p className="hero-note mono">{'// currently: wildlife reporting app · data pipelines · a bit of Flutter'}</p>
                         <div className="hero-actions">
                             <a className="btn" href="#work" onClick={go('work')}>See my work <Icon name="down" size={16} /></a>
                             <a className="btn ghost" href="#contact" onClick={go('contact')}>Get in touch</a>
@@ -348,10 +349,22 @@ export default function App() {
                 </Section>
             </main>
 
+            <div className="colophon">
+                <div className="colophon-head">
+                    <span className="no mono">†</span>
+                    <h3>Colophon</h3>
+                </div>
+                <div className="colophon-grid">
+                    <p>Built by hand with <strong>React 19</strong> and <strong>plain CSS</strong> — no UI framework, no template. The hero toy is ~250 lines of canvas physics; the terminal and ⌘K palette are hand-rolled too.</p>
+                    <p>Deploys automatically from <a href={github} target="_blank" rel="noreferrer">GitHub</a> to Pages on every push. The content lives in one data file, edited like a config.</p>
+                    <p className="colophon-meta mono">last updated Nov 2026 · made in Brunei Darussalam · coffee: required</p>
+                </div>
+            </div>
+
             <footer className="footer">
                 <div className="footer-inner">
                     <span className="mono">© {new Date().getFullYear()} {profile.name}</span>
-                    <span className="mono">built by hand · no template</span>
+                    <span className="mono">no CSS framework · no template</span>
                     <a href="#home" className="mono back-top" onClick={go('home')}>↑ top</a>
                 </div>
             </footer>

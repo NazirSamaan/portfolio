@@ -39,7 +39,7 @@ const submit = (form) => act(() => form.dispatchEvent(new Event('submit', { bubb
 
 test('renders the name, role and all five projects', () => {
     expect(container.querySelector('.hero-name').textContent).toContain('Nazir');
-    expect(container.querySelector('.hero-role').textContent).toContain('Software Developer');
+    expect(container.querySelector('.hero-role').textContent).toContain('Senior Developer');
     expect(container.querySelectorAll('.project-row')).toHaveLength(5);
     expect(container.textContent).toContain('Wildlife Reporting Mobile App');
     expect(container.textContent).toContain('Customer Segmentation Analysis');
@@ -73,7 +73,7 @@ test('opens the terminal and answers whoami', () => {
     submit(container.querySelector('.term-input'));
 
     expect(container.querySelector('.terminal-body').textContent).toContain('Nazir Samaan');
-    expect(container.querySelector('.terminal-body').textContent).toContain('Software Developer');
+    expect(container.querySelector('.terminal-body').textContent).toContain('Senior Developer');
 });
 
 test('opens the command palette with cmd+k', () => {
