@@ -198,6 +198,18 @@ export default function Reserve() {
                             ))}
                         </ul>
                     )}
+                    {zone.education && (
+                        <ul className="panel-experience">
+                            {zone.education.map((e) => (
+                                <li key={e.title}>
+                                    <span className="exp-period">{e.period}</span>
+                                    <b>{e.title}</b>
+                                    <span className="exp-org">{e.org}</span>
+                                    <p>{e.desc}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                     {zone.stack && <div className="panel-stack">{zone.stack.map((s) => <span key={s}>{s}</span>)}</div>}
                     {zone.projects && (
                         <ul className="panel-projects">

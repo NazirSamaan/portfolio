@@ -72,17 +72,33 @@ export const zones = [
     },
     {
         id: 'sanctuary',
-        icon: '🐊',
+        icon: '🎓',
         color: '#10b981',
-        title: 'Wildlife Sanctuary',
-        subtitle: 'Field work & conservation',
+        title: 'Education',
+        subtitle: 'Education',
         position: [30, -6],
         heading: Math.PI * 0.6,
-        body: [
-            'Beyond the code, I joined the Forestry Department in the field — crocodile monitoring, wildlife call responses, humane trap setup, and school safety briefings.',
-            'I also prototyped solar-powered camera traps with ESP32-CAM and on-device inference via Edge Impulse.'
-        ],
-        stack: ['ESP32-CAM', 'Edge Impulse', 'Conservation', 'Field operations']
+        body: ['Where I studied, and what came out of it.'],
+        education: [
+            {
+                period: '2023 – 2026',
+                title: 'BSc (Hons) in Computing — Data Analytics',
+                org: 'Universiti Teknologi Brunei',
+                desc: 'Second Upper Class Honours. Capstone: a Wildlife Management mobile app and admin dashboard (Flutter, PHP, MySQL).'
+            },
+            {
+                period: '2020 – 2022',
+                title: 'Pearson BTEC Level 5 HND in Computing',
+                org: 'Micronet International College',
+                desc: 'Completed the Higher National Diploma in Computing with a Merit grade.'
+            },
+            {
+                period: '2017 – 2018',
+                title: 'NTEC in Information Technology',
+                org: 'IBTE Sultan Bolkiah Campus',
+                desc: 'Foundation technical education in information technology.'
+            }
+        ]
     },
     {
         id: 'workshop',
