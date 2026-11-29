@@ -198,7 +198,7 @@ export default function Reserve() {
 
             <header className="reserve-hud">
                 <div className="hud-title">
-                    <span className="hud-kicker">Borneo Tech Reserve</span>
+                    <span className="hud-kicker">🌴 Nazir Samaan · Portfolio</span>
                     <span className="hud-sub">drive onto a pad · or jump</span>
                 </div>
                 <nav className="hud-travel" aria-label="Fast travel">
@@ -384,7 +384,7 @@ export default function Reserve() {
             {menuOpen && (
                 <div className="menu-backdrop" onClick={resume}>
                     <div className="menu" role="dialog" aria-modal="true" aria-label="Start screen">
-                        <span className="menu-kicker">Borneo Tech Reserve</span>
+                        <span className="menu-kicker">🌴 Nazir Samaan · Portfolio</span>
                         <h1>{profile.name}</h1>
                         <p className="menu-sub">{profile.role} — a playable 3D portfolio. Drive the rover between the five pads.</p>
 
