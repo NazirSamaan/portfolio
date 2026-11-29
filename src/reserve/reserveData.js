@@ -1,5 +1,5 @@
 /* Content for the 5 reserve zones. Rendered into the glass side-panels.
-   Each project is a full detail object so it can open a project view. */
+   Each project carries an image so it shows what it does. */
 
 export const profile = {
     name: 'Muhammad Nazir Bin Samaan',
@@ -47,6 +47,7 @@ export const zones = [
         projects: [
             {
                 title: 'Power BI & Excel dashboards',
+                image: 'images/projects/dashboard.svg',
                 description: 'Interactive sales and KPI reporting built in Power BI, with Power Query and Excel handling the data prep.',
                 features: ['KPI and sales dashboards', 'Power Query data cleaning', 'Automated refresh pipelines'],
                 stack: ['Power BI', 'Power Query', 'Excel', 'SQL'],
@@ -54,6 +55,7 @@ export const zones = [
             },
             {
                 title: 'Teen phone addiction analysis',
+                image: 'images/projects/dashboard.svg',
                 description: 'Exploratory analysis of how screen time tracks against sleep, mood and school habits.',
                 features: ['Screen-time trend charts', 'Usage vs. wellbeing comparisons', 'Dashboard for non-technical readers'],
                 stack: ['Python', 'pandas', 'Power BI'],
@@ -61,6 +63,7 @@ export const zones = [
             },
             {
                 title: 'Process mining analysis',
+                image: 'images/projects/process.svg',
                 description: 'Event logs turned into process maps to show where a workflow slows down or repeats.',
                 features: ['Event-log process mapping', 'Bottleneck detection', 'Throughput comparison across paths'],
                 stack: ['Celonis', 'ProM'],
@@ -68,6 +71,7 @@ export const zones = [
             },
             {
                 title: 'Customer segmentation',
+                image: 'portfolio/previews/hierarchical-clustering.png',
                 description: 'Clustered customers from purchasing data and visualised each segment.',
                 features: ['Customer clustering', 'Segment visualisation', 'Per-segment profiles'],
                 stack: ['Python', 'scikit-learn'],
@@ -75,6 +79,7 @@ export const zones = [
             },
             {
                 title: 'EcoSense',
+                image: 'images/projects/inventory.svg',
                 description: 'An AI utility/OCR tracker for reading and logging meter readings.',
                 features: ['OCR meter reading', 'AI-assisted logging', 'Usage tracking'],
                 stack: ['Python', 'OCR', 'AI'],
@@ -82,6 +87,7 @@ export const zones = [
             },
             {
                 title: 'Algorithmic trading & analytics',
+                image: 'images/projects/scatter.svg',
                 description: 'Systems that pull market data, backtest signals, and surface the numbers that matter.',
                 features: ['Market data pipelines', 'Signal backtesting', 'Reporting'],
                 stack: ['Python', 'pandas'],
@@ -104,6 +110,7 @@ export const zones = [
         projects: [
             {
                 title: 'Brunei Go Online Apps (Wildlife)',
+                image: 'images/projects/wildlife.svg',
                 description: 'Capstone with the Forestry Department (Wildlife Division): a Flutter mobile app plus a PHP/MySQL web portal for logging GPS wildlife sightings in the field.',
                 features: ['GPS wildlife sighting logging', 'Flutter mobile app', 'PHP/MySQL admin portal'],
                 stack: ['Flutter', 'PHP', 'MySQL'],
@@ -111,6 +118,7 @@ export const zones = [
             },
             {
                 title: 'ESP32-CAM & Edge Impulse',
+                image: 'images/projects/wildlife.svg',
                 description: 'Solar-powered camera-trap prototypes with on-device inference for wildlife detection.',
                 features: ['Solar-powered camera traps', 'On-device inference', 'Wildlife detection'],
                 stack: ['ESP32-CAM', 'Edge Impulse'],
@@ -133,6 +141,7 @@ export const zones = [
         projects: [
             {
                 title: 'Full-stack builds',
+                image: 'images/projects/orchid.svg',
                 description: 'Web and mobile apps shipped end to end, from database schema to UI.',
                 features: ['Web & mobile apps', 'Schema-to-UI delivery', 'Responsive interfaces'],
                 stack: ['React', 'React Native', 'Flutter', 'PHP', 'MySQL', 'JavaScript'],
@@ -140,6 +149,7 @@ export const zones = [
             },
             {
                 title: 'IT infrastructure',
+                image: 'images/projects/inventory.svg',
                 description: 'Hands-on setup, maintenance and troubleshooting of hardware, software and networks.',
                 features: ['Hardware & software setup', 'Network troubleshooting', 'Asset tracking'],
                 stack: ['Windows', 'Networking', 'Excel'],

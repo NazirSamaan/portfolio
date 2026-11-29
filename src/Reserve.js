@@ -14,6 +14,7 @@ export default function Reserve() {
     const [webglError, setWebglError] = useState(false);
     const [menuOpen, setMenuOpen] = useState(true);
     const [selectedProject, setSelectedProject] = useState(null);
+    const asset = (path) => `${process.env.PUBLIC_URL || ''}/${path}`;
 
     useEffect(() => {
         let engine = null;
@@ -190,9 +191,12 @@ export default function Reserve() {
                             {zone.projects.map((p) => (
                                 <li key={p.title}>
                                     <button type="button" className="project-open" onClick={() => setSelectedProject({ ...p, zone: zone.title })}>
-                                        <b>{p.title}</b>
-                                        <span>{p.description}</span>
-                                        <em>view details ↗</em>
+                                        {p.image && <img className="project-thumb" src={asset(p.image)} alt="" loading="lazy" />}
+                                        <span className="project-open-body">
+                                            <b>{p.title}</b>
+                                            <span className="project-desc">{p.description}</span>
+                                            <em>view details ↗</em>
+                                        </span>
                                     </button>
                                 </li>
                             ))}
@@ -217,6 +221,7 @@ export default function Reserve() {
                         <button type="button" className="detail-close" onClick={() => setSelectedProject(null)} aria-label="Close project details">×</button>
                         <span className="detail-zone">{selectedProject.zone}</span>
                         <h2>{selectedProject.title}</h2>
+                        {selectedProject.image && <img className="detail-img" src={asset(selectedProject.image)} alt={selectedProject.title} />}
                         <p className="detail-desc">{selectedProject.description}</p>
                         {selectedProject.features && (
                             <div className="detail-block">
