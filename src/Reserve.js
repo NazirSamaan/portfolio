@@ -96,11 +96,6 @@ export default function Reserve() {
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
-    const tap = (e) => {
-        if (e.target.closest('.reserve-hud, .reserve-panel, .reserve-joystick, .reserve-hint')) return;
-        engineRef.current?.tapAt(e.clientX, e.clientY);
-    };
-
     const joyStart = (e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         applyJoy(e);
@@ -123,7 +118,7 @@ export default function Reserve() {
 
     return (
         <div className="reserve">
-            <div className="reserve-canvas" ref={mountRef} onPointerDown={tap} />
+            <div className="reserve-canvas" ref={mountRef} />
 
             {webglError && (
                 <div className="reserve-fallback">
@@ -152,7 +147,6 @@ export default function Reserve() {
             <div className="reserve-hint" aria-hidden="true">
                 <span>WASD / arrows — drive</span>
                 <span>shift — boost</span>
-                <span>click / tap — move</span>
                 <span>1–5 — jump</span>
             </div>
 
@@ -266,6 +260,9 @@ export default function Reserve() {
                                 <div className="panel-stack">{selectedProject.stack.map((s) => <span key={s}>{s}</span>)}</div>
                             </div>
                         )}
+                        {selectedProject.link && (
+                            <a className="detail-link" href={selectedProject.link} target="_blank" rel="noreferrer">View project ↗</a>
+                        )}
                     </div>
                 </div>
             )}
@@ -293,9 +290,9 @@ export default function Reserve() {
                             <h2>Controls</h2>
                             <ul>
                                 <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — drive &amp; steer</li>
-                                <li><kbd>Shift</kbd> boost · <kbd>click</kbd>/<kbd>tap</kbd> move to point</li>
+                                <li><kbd>Shift</kbd> boost</li>
                                 <li><kbd>1</kbd>–<kbd>5</kbd> fast travel · <kbd>Esc</kbd> pause</li>
-                                <li>mobile — joystick or tap to drive</li>
+                                <li>mobile — joystick to drive</li>
                             </ul>
                         </div>
 

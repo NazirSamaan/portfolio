@@ -114,6 +114,7 @@ export const zones = [
             {
                 title: 'Wildlife Reporting Mobile App',
                 image: 'images/projects/wildlife.svg',
+                link: 'https://github.com/NazirSamaan/Animalreport_Brunei',
                 description: 'A Flutter app with a PHP/MySQL backend that field officers use to log wildlife sightings and incidents from their phones, plus an admin dashboard to review and export reports.',
                 features: ['Offline-friendly reporting for field officers', 'Admin dashboard to review and export reports', 'Workflow rebuilt from field officer feedback', 'Manual QA and release testing before each update'],
                 stack: ['Flutter', 'PHP', 'MySQL'],
@@ -122,6 +123,7 @@ export const zones = [
             {
                 title: 'Orchid Refrigerator E-Commerce',
                 image: 'images/projects/orchid.svg',
+                link: 'https://github.com/NazirSamaan/WebsiteFashion',
                 description: 'A PHP/MySQL storefront for browsing refrigerator models, comparing specs, and adding items to a cart.',
                 features: ['Catalog with search and model pages', 'Side-by-side spec comparison', 'Cart and checkout flow', 'Admin panel for products and stock'],
                 stack: ['PHP', 'MySQL'],
@@ -130,6 +132,7 @@ export const zones = [
             {
                 title: 'Process Mining Analysis',
                 image: 'images/projects/process.svg',
+                link: 'https://github.com/NazirSamaan?tab=repositories',
                 description: 'Turns event logs into process maps to show where a workflow slows down or repeats.',
                 features: ['Event-log process mapping', 'Bottleneck detection', 'Throughput comparison across paths'],
                 stack: ['Celonis', 'ProM'],
@@ -138,6 +141,7 @@ export const zones = [
             {
                 title: 'Customer Segmentation Analysis',
                 image: 'portfolio/previews/hierarchical-clustering.png',
+                link: 'https://github.com/NazirSamaan?tab=repositories',
                 description: 'Groups customers from purchasing data using clustering, then visualises each segment so it can be acted on.',
                 features: ['Clustering of customer records', 'Segment visualisation', 'Per-segment profiles for targeting'],
                 stack: ['Python', 'Clustering', 'Data Visualization'],
