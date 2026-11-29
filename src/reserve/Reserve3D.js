@@ -32,6 +32,23 @@ const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
     flatShading: true, ...opts
 });
 
+function makeTextTexture(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 144;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#2a1c10';
+    ctx.fillRect(0, 0, 512, 144);
+    ctx.fillStyle = '#f4e8c8';
+    ctx.font = 'bold 36px "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 74);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+}
+
 export default class Reserve3D {
     constructor(container, { onZone, onZoneExit, onReady } = {}) {
         this.container = container;
@@ -185,7 +202,9 @@ export default class Reserve3D {
     }
 
     _buildBoardwalk() {
-        const pts = zones.map((z) => new THREE.Vector3(z.position[0], 0.1, z.position[1]));
+        const PAD_CLEAR = 2.7; // keep planks clear of the pressure pads
+        const pts = zones.map((z) => new THREE.Vector3(z.position[0], 0.08, z.position[1]));
+        const clearOfPads = (p) => zones.every((z) => Math.hypot(p.x - z.position[0], p.z - z.position[1]) >= PAD_CLEAR);
         for (let i = 0; i < pts.length; i++) {
             const a = pts[i];
             const b = pts[(i + 1) % pts.length];
@@ -196,6 +215,7 @@ export default class Reserve3D {
                 const plank = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 0.6), mat('#8b5a2b'));
                 plank.position.copy(a).addScaledVector(dir, (j + 0.5) / n);
                 plank.position.y = 0.08;
+                if (!clearOfPads(plank.position)) continue;
                 plank.rotation.y = Math.atan2(dir.x, dir.z);
                 plank.receiveShadow = true;
                 this.world.add(plank);
@@ -293,14 +313,64 @@ export default class Reserve3D {
         };
 
         if (id === 'camp') {
-            // timber outpost + solar array + welcome sign
-            add(new THREE.BoxGeometry(3.4, 2, 2.6), '#8b5a2b', 0, 1, -3.4);
-            add(new THREE.ConeGeometry(2.6, 1.3, 4), '#5d3a1a', 0, 2.6, -3.4);
-            add(new THREE.BoxGeometry(2.4, 1.6, 0.3), '#e8d5a0', 0, 1.2, -2.0); // sign
-            const solar = add(new THREE.BoxGeometry(2.4, 0.1, 1.6), '#2b6a9e', 3.2, 1.6, -1.6, { metalness: 0.6, roughness: 0.3 });
-            solar.rotation.x = -0.5;
-            register(0, -3.4, 2.0);
-            register(3.2, -1.6, 1.3);
+            // --- raised timber deck ---
+            add(new THREE.BoxGeometry(4.2, 0.3, 3.4), '#7a4a24', 0, 0.15, -5.2);
+
+            // --- main cabin walls ---
+            add(new THREE.BoxGeometry(3.0, 2.2, 3.0), '#8b5a2b', 0, 1.4, -5.2);
+
+            // darker timber corner pillars
+            [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].forEach(([px, pz]) => {
+                add(new THREE.BoxGeometry(0.24, 2.3, 0.24), '#5d3a1a', px, 1.45, -5.2 + pz);
+            });
+
+            // recessed front door (faces the pad, +z)
+            add(new THREE.BoxGeometry(0.9, 1.7, 0.1), '#3a2412', 0, 1.15, -3.66);
+
+            // warm glowing windows (front + side)
+            const winGeo = new THREE.BoxGeometry(0.55, 0.5, 0.06);
+            const winMat = new THREE.MeshStandardMaterial({ color: '#ffd27a', emissive: '#ffb84d', emissiveIntensity: 1.6, roughness: 0.4, flatShading: true });
+            [[-0.8, -3.66, 0], [0.8, -3.66, 0], [-1.5, -5.2, Math.PI / 2], [1.5, -5.2, Math.PI / 2]].forEach(([wx, wz, ry]) => {
+                const w = new THREE.Mesh(winGeo, winMat);
+                w.position.set(wx, 1.7, wz);
+                w.rotation.y = ry;
+                group.add(w);
+            });
+
+            // aligned pyramid roof: square base, 0.3 overhang on all sides
+            const roof = add(new THREE.ConeGeometry(3.6 / Math.SQRT2, 1.4, 4), '#5d3a1a', 0, 3.2, -5.2);
+            roof.rotation.y = Math.PI / 4;
+
+            // --- solar array on an angled steel pole (clear of the walls) ---
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 8), mat('#455a64', { metalness: 0.7, roughness: 0.3 }));
+            pole.position.set(2.7, 1.8, -5.2);
+            pole.castShadow = true;
+            group.add(pole);
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 1.3), mat('#1b1b1b', { metalness: 0.6, roughness: 0.3 }));
+            frame.position.set(2.7, 3.3, -5.2);
+            frame.rotation.x = -0.55;
+            frame.castShadow = true;
+            group.add(frame);
+            const solar = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 1.1), mat('#1d3f8a', { metalness: 0.6, roughness: 0.25 }));
+            solar.position.set(2.7, 3.36, -5.2);
+            solar.rotation.x = -0.55;
+            solar.castShadow = true;
+            group.add(solar);
+
+            // --- welcome signboard with canvas-rendered text ---
+            const signTex = makeTextTexture('BASE CAMP — ABOUT ME');
+            [-0.7, 0.7].forEach((sz) => {
+                add(new THREE.BoxGeometry(0.1, 1.4, 0.1), '#5d3a1a', -3.2, 1.0, -5.2 + sz);
+            });
+            add(new THREE.BoxGeometry(2.2, 0.7, 0.08), '#8b5a2b', -3.2, 1.75, -5.2);
+            const textPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.5), new THREE.MeshBasicMaterial({ map: signTex }));
+            textPlane.position.set(-3.2, 1.75, -5.15);
+            group.add(textPlane);
+
+            // colliders
+            register(0, -5.2, 2.4);
+            register(2.7, -5.2, 0.8);
+            register(-3.2, -5.2, 0.9);
         } else if (id === 'observatory') {
             add(new THREE.CylinderGeometry(1, 1.3, 7, 6), '#cfd8dc', 0, 3.5, 0);
             add(new THREE.SphereGeometry(1.5, 8, 6), '#a7b8bf', 0, 7.4, 0);
