@@ -365,6 +365,12 @@ export default class Reserve3D {
     /* -------------------------------------------------------- props */
 
     _buildProps() {
+        const PROP = {
+            crate: { half: 0.55, mass: 1.6 },
+            barrel: { half: 0.5, mass: 1.3 },
+            cone: { half: 0.45, mass: 0.6 },
+            buoy: { half: 0.6, mass: 0.7 }
+        };
         const defs = [
             { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [6, 5], kind: 'crate' },
             { geo: new THREE.BoxGeometry(0.8, 0.8, 0.8), color: '#8b5a2b', p: [7, 6], kind: 'crate' },
@@ -381,7 +387,15 @@ export default class Reserve3D {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
             this.world.add(mesh);
-            this.props.push({ mesh, vel: new THREE.Vector3(), spin: new THREE.Vector3(), base: mesh.position.clone(), half: 0.45, kind: d.kind });
+            this.props.push({
+                mesh,
+                vel: new THREE.Vector3(),
+                spin: new THREE.Vector3(),
+                base: mesh.position.clone(),
+                half: PROP[d.kind].half,
+                mass: PROP[d.kind].mass,
+                kind: d.kind
+            });
         });
     }
 
@@ -609,7 +623,7 @@ export default class Reserve3D {
         }
         this.dustTimer = (this.dustTimer || 0) - dt;
 
-        // knockable props: solid, but they get pushed and the rover slows
+        // knockable props: solid but pushable — momentum transfers naturally
         this.props.forEach((pr) => {
             const p = pr.mesh.position;
             const dx = this.roverPos.x - p.x;
@@ -619,13 +633,16 @@ export default class Reserve3D {
             if (d < min && d > 0.001) {
                 const nx = dx / d;
                 const nz = dz / d;
-                this.roverPos.x = p.x + nx * min;
-                this.roverPos.z = p.z + nz * min;
-                pr.vel.x += nx * 8;
-                pr.vel.z += nz * 8;
-                pr.spin.y += (Math.random() - 0.5) * 4;
-                this.roverSpeed *= 0.6;
-                this._emit(p.x, 0.5, p.z, '#cbb07c', 6, 2);
+                const overlap = min - d;
+                this.roverPos.x += nx * overlap;
+                this.roverPos.z += nz * overlap;
+                const kick = Math.max(Math.abs(this.roverSpeed), 3) * 1.1 / pr.mass;
+                pr.vel.x += nx * kick;
+                pr.vel.z += nz * kick;
+                pr.spin.x += -nz * 5;
+                pr.spin.y += nx * 5;
+                this.roverSpeed *= 0.75;
+                this._emit(p.x, 0.5, p.z, '#cbb07c', 4, 2);
             }
         });
 
