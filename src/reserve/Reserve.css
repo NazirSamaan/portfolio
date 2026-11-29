@@ -179,6 +179,14 @@
 .panel-projects span { font-size: 13px; color: #4a6655; line-height: 1.5; }
 .panel-creds li { font-size: 13px; color: #2c4436; }
 
+.panel-experience { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 14px; }
+.panel-experience li { display: flex; flex-direction: column; gap: 3px; padding-bottom: 14px; border-bottom: 1px solid rgba(20, 37, 27, .1); }
+.panel-experience li:last-child { border-bottom: 0; }
+.panel-experience .exp-period { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #2f9e6e; }
+.panel-experience b { font-size: 14px; color: #1f3a2b; }
+.panel-experience .exp-org { font-size: 12.5px; color: #4a6655; }
+.panel-experience p { font-size: 13px; color: #4a6655; line-height: 1.6; margin: 0; }
+
 .panel-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .panel-links a {
     padding: 9px 14px;

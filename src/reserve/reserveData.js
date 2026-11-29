@@ -1,5 +1,4 @@
-/* Content for the 5 reserve zones. Rendered into the glass side-panels.
-   Each project carries an image so it shows what it does. */
+/* Content for the 5 reserve zones. Rendered into the glass side-panels. */
 
 export const profile = {
     name: 'Muhammad Nazir Bin Samaan',
@@ -34,64 +33,40 @@ export const zones = [
     },
     {
         id: 'observatory',
-        icon: '📡',
+        icon: '🧰',
         color: '#3b82f6',
-        title: 'Data Observatory',
-        subtitle: 'Analytics & AI',
+        title: 'Skills & Experience',
+        subtitle: 'What I work with',
         position: [20, 12],
         heading: Math.PI * 0.25,
         body: [
-            "Where I turn raw data into decisions people can act on — Power BI dashboards, Python analysis, process mining and AI."
+            "Here's what I reach for day to day, and where I've applied it — two internships plus training like Coding.bn."
         ],
-        stack: ['Python', 'SQL', 'Power BI', 'Power Query', 'Process Mining', 'Machine Learning', 'Big Data Analytics'],
-        projects: [
+        skills: ['Python', 'SQL', 'Power BI', 'Power Query', 'Excel', 'Machine Learning', 'Data Visualization', 'Flutter', 'PHP', 'MySQL', 'React', 'React Native', 'JavaScript', 'HTML', 'CSS', 'Java', 'Process Mining', 'ESP32-CAM', 'Edge Impulse'],
+        experience: [
             {
-                title: 'Power BI & Excel dashboards',
-                image: 'images/projects/dashboard.svg',
-                description: 'Interactive sales and KPI reporting built in Power BI, with Power Query and Excel handling the data prep.',
-                features: ['KPI and sales dashboards', 'Power Query data cleaning', 'Automated refresh pipelines'],
-                stack: ['Power BI', 'Power Query', 'Excel', 'SQL'],
-                outcome: 'Gave the team dashboards they could read without a training session.'
+                period: 'Jan – Jun 2026',
+                title: 'Application Developer (Intern)',
+                org: 'Forestry Department — Wildlife Division',
+                desc: 'Built the Wildlife Reporting Mobile App and its admin panel (Flutter, PHP, MySQL). Worked with field officers, iterated on their feedback, and tested changes before deployment.'
             },
             {
-                title: 'Teen phone addiction analysis',
-                image: 'images/projects/dashboard.svg',
-                description: 'Exploratory analysis of how screen time tracks against sleep, mood and school habits.',
-                features: ['Screen-time trend charts', 'Usage vs. wellbeing comparisons', 'Dashboard for non-technical readers'],
-                stack: ['Python', 'pandas', 'Power BI'],
-                outcome: 'Turned a raw survey dataset into a readable dashboard.'
+                period: 'Apr – Jun 2018',
+                title: 'IT Support (Intern)',
+                org: 'Jabatan Bandaran',
+                desc: 'Set up computers and office equipment, troubleshot networks and Wi-Fi, and built an Excel asset inventory with VLOOKUP and Pivot Tables.'
             },
             {
-                title: 'Process mining analysis',
-                image: 'images/projects/process.svg',
-                description: 'Event logs turned into process maps to show where a workflow slows down or repeats.',
-                features: ['Event-log process mapping', 'Bottleneck detection', 'Throughput comparison across paths'],
-                stack: ['Celonis', 'ProM'],
-                outcome: 'Made bottlenecks visible without reading raw logs.'
+                period: 'Feb – Aug 2023',
+                title: 'Coding.bn — Cohort 2',
+                org: 'AITI',
+                desc: 'Six-month intensive program covering front-end and back-end development.'
             },
             {
-                title: 'Customer segmentation',
-                image: 'portfolio/previews/hierarchical-clustering.png',
-                description: 'Clustered customers from purchasing data and visualised each segment.',
-                features: ['Customer clustering', 'Segment visualisation', 'Per-segment profiles'],
-                stack: ['Python', 'scikit-learn'],
-                outcome: 'Gave marketing a starting point instead of a wall of numbers.'
-            },
-            {
-                title: 'EcoSense',
-                image: 'images/projects/inventory.svg',
-                description: 'An AI utility/OCR tracker for reading and logging meter readings.',
-                features: ['OCR meter reading', 'AI-assisted logging', 'Usage tracking'],
-                stack: ['Python', 'OCR', 'AI'],
-                outcome: 'Automated meter reading and logging.'
-            },
-            {
-                title: 'Algorithmic trading & analytics',
-                image: 'images/projects/scatter.svg',
-                description: 'Systems that pull market data, backtest signals, and surface the numbers that matter.',
-                features: ['Market data pipelines', 'Signal backtesting', 'Reporting'],
-                stack: ['Python', 'pandas'],
-                outcome: 'Surfaced the signals that matter without the noise.'
+                period: 'Mar 2022',
+                title: 'Microsoft Power Platform Training',
+                org: 'AITI & InfoMars',
+                desc: 'Two-day program on Power Apps, Power Automate and Power BI.'
             }
         ]
     },
@@ -100,60 +75,57 @@ export const zones = [
         icon: '🐊',
         color: '#10b981',
         title: 'Wildlife Sanctuary',
-        subtitle: 'Field tech & IoT',
+        subtitle: 'Field work & conservation',
         position: [30, -6],
         heading: Math.PI * 0.6,
         body: [
-            'My capstone work with the Forestry Department (Wildlife Division): building tools field teams actually use in the rainforest.'
+            'Beyond the code, I joined the Forestry Department in the field — crocodile monitoring, wildlife call responses, humane trap setup, and school safety briefings.',
+            'I also prototyped solar-powered camera traps with ESP32-CAM and on-device inference via Edge Impulse.'
         ],
-        stack: ['Flutter', 'PHP', 'MySQL', 'ESP32-CAM', 'Edge Impulse'],
-        projects: [
-            {
-                title: 'Brunei Go Online Apps (Wildlife)',
-                image: 'images/projects/wildlife.svg',
-                description: 'Capstone with the Forestry Department (Wildlife Division): a Flutter mobile app plus a PHP/MySQL web portal for logging GPS wildlife sightings in the field.',
-                features: ['GPS wildlife sighting logging', 'Flutter mobile app', 'PHP/MySQL admin portal'],
-                stack: ['Flutter', 'PHP', 'MySQL'],
-                outcome: 'Field teams log sightings from their phones instead of paper.'
-            },
-            {
-                title: 'ESP32-CAM & Edge Impulse',
-                image: 'images/projects/wildlife.svg',
-                description: 'Solar-powered camera-trap prototypes with on-device inference for wildlife detection.',
-                features: ['Solar-powered camera traps', 'On-device inference', 'Wildlife detection'],
-                stack: ['ESP32-CAM', 'Edge Impulse'],
-                outcome: 'Prototype wildlife-detection camera traps.'
-            }
-        ]
+        stack: ['ESP32-CAM', 'Edge Impulse', 'Conservation', 'Field operations']
     },
     {
         id: 'workshop',
         icon: '🔧',
         color: '#f59e0b',
         title: 'Dev Workshop',
-        subtitle: 'Full-stack & IT infrastructure',
+        subtitle: 'Projects',
         position: [8, -20],
         heading: Math.PI * 0.9,
-        body: [
-            'The garage where the software and the servers both get fixed. Full-stack builds, plus hands-on IT infrastructure and troubleshooting.'
-        ],
-        stack: ['React', 'React Native', 'Flutter', 'PHP', 'MySQL', 'JavaScript'],
+        body: ['Four projects I actually built — click any card to see what it does, what went into it, and what came out of it.'],
+        stack: ['Flutter', 'PHP', 'MySQL', 'Python', 'Power BI', 'Celonis', 'ProM'],
         projects: [
             {
-                title: 'Full-stack builds',
-                image: 'images/projects/orchid.svg',
-                description: 'Web and mobile apps shipped end to end, from database schema to UI.',
-                features: ['Web & mobile apps', 'Schema-to-UI delivery', 'Responsive interfaces'],
-                stack: ['React', 'React Native', 'Flutter', 'PHP', 'MySQL', 'JavaScript'],
-                outcome: 'Shipped working products end to end.'
+                title: 'Wildlife Reporting Mobile App',
+                image: 'images/projects/wildlife.svg',
+                description: 'A Flutter app with a PHP/MySQL backend that field officers use to log wildlife sightings and incidents from their phones, plus an admin dashboard to review and export reports.',
+                features: ['Offline-friendly reporting for field officers', 'Admin dashboard to review and export reports', 'Workflow rebuilt from field officer feedback', 'Manual QA and release testing before each update'],
+                stack: ['Flutter', 'PHP', 'MySQL'],
+                outcome: 'Shipped and in use at the Forestry Department — field officers log sightings from their phones instead of paper.'
             },
             {
-                title: 'IT infrastructure',
-                image: 'images/projects/inventory.svg',
-                description: 'Hands-on setup, maintenance and troubleshooting of hardware, software and networks.',
-                features: ['Hardware & software setup', 'Network troubleshooting', 'Asset tracking'],
-                stack: ['Windows', 'Networking', 'Excel'],
-                outcome: 'Kept the office running at Jabatan Bandaran.'
+                title: 'Orchid Refrigerator E-Commerce',
+                image: 'images/projects/orchid.svg',
+                description: 'A PHP/MySQL storefront for browsing refrigerator models, comparing specs, and adding items to a cart.',
+                features: ['Catalog with search and model pages', 'Side-by-side spec comparison', 'Cart and checkout flow', 'Admin panel for products and stock'],
+                stack: ['PHP', 'MySQL'],
+                outcome: 'A working storefront built end to end, showing how a real PHP/MySQL shop fits together.'
+            },
+            {
+                title: 'Process Mining Analysis',
+                image: 'images/projects/process.svg',
+                description: 'Turns event logs into process maps to show where a workflow slows down or repeats.',
+                features: ['Event-log process mapping', 'Bottleneck detection', 'Throughput comparison across paths'],
+                stack: ['Celonis', 'ProM'],
+                outcome: 'Mapped event logs into process flows and surfaced the bottlenecks.'
+            },
+            {
+                title: 'Customer Segmentation Analysis',
+                image: 'portfolio/previews/hierarchical-clustering.png',
+                description: 'Groups customers from purchasing data using clustering, then visualises each segment so it can be acted on.',
+                features: ['Clustering of customer records', 'Segment visualisation', 'Per-segment profiles for targeting'],
+                stack: ['Python', 'Clustering', 'Data Visualization'],
+                outcome: 'Gave marketing a starting point instead of a wall of numbers.'
             }
         ]
     },

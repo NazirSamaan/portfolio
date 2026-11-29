@@ -32,7 +32,7 @@ test('renders the reserve canvas and five fast-travel zones', () => {
 test('opening a fast-travel zone shows its panel', () => {
     click(container.querySelectorAll('.travel')[1]);
     expect(container.querySelector('.reserve-panel')).not.toBeNull();
-    expect(container.querySelector('.reserve-panel').textContent).toContain('Data Observatory');
+    expect(container.querySelector('.reserve-panel').textContent).toContain('Skills & Experience');
 });
 
 test('the panel can be closed', () => {
