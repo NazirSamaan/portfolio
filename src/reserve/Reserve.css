@@ -273,6 +273,7 @@
     display: grid;
     place-items: center;
     padding: 20px;
+    cursor: pointer;
 }
 .menu {
     width: min(480px, 100%);
@@ -324,6 +325,38 @@
     transition: background .15s ease;
 }
 .menu-start:hover { background: #2f9e6e; }
+
+.start-prompt {
+    width: 100%;
+    min-height: 64px;
+    margin: 6px 0 20px;
+    border: 2px solid #1f3a2b;
+    border-radius: 12px;
+    background: #1f3a2b;
+    color: #eaf6ee;
+    cursor: pointer;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    letter-spacing: .16em;
+    transition: background .15s ease, transform .06s ease;
+}
+.start-prompt:hover { background: #2f9e6e; }
+.start-prompt:active { transform: scale(.98); }
+.start-pulse {
+    display: inline-block;
+    font-size: 20px;
+    font-weight: 700;
+    animation: startPulse 1.6s ease-in-out infinite;
+}
+@keyframes startPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+
+.menu-jump-label {
+    width: 100%;
+    font-size: 11px;
+    color: #7a8d80;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    margin-bottom: 2px;
+}
 
 .menu-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .menu-jump button {

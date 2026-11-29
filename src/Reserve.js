@@ -205,29 +205,30 @@ export default function Reserve() {
             </div>
 
             {menuOpen && (
-                <div className="menu-backdrop">
-                    <div className="menu" role="dialog" aria-modal="true" aria-label="Pause menu">
+                <div className="menu-backdrop" onClick={resume}>
+                    <div className="menu" role="dialog" aria-modal="true" aria-label="Start screen">
                         <span className="menu-kicker">Borneo Tech Reserve</span>
                         <h1>{profile.name}</h1>
-                        <p className="menu-sub">{profile.role} · drive the solar rover between the five pads to explore my work.</p>
+                        <p className="menu-sub">{profile.role} — a playable 3D portfolio. Drive the rover between the five pads.</p>
+
+                        <button type="button" className="start-prompt" onClick={resume}>
+                            <span className="start-pulse">▸ CLICK TO START</span>
+                        </button>
 
                         <div className="menu-controls">
                             <h2>Controls</h2>
                             <ul>
-                                <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys — drive &amp; steer</li>
-                                <li><kbd>A</kbd> turn left · <kbd>D</kbd> turn right</li>
-                                <li><kbd>Shift</kbd> — boost</li>
-                                <li><kbd>click</kbd> / <kbd>tap</kbd> — drive to that point</li>
-                                <li><kbd>1</kbd>–<kbd>5</kbd> — fast travel · <kbd>Esc</kbd> — pause</li>
-                                <li>mobile — joystick (bottom-left) or tap to drive</li>
+                                <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — drive &amp; steer</li>
+                                <li><kbd>Shift</kbd> boost · <kbd>click</kbd>/<kbd>tap</kbd> move to point</li>
+                                <li><kbd>1</kbd>–<kbd>5</kbd> fast travel · <kbd>Esc</kbd> pause</li>
+                                <li>mobile — joystick or tap to drive</li>
                             </ul>
                         </div>
 
-                        <button type="button" className="menu-start" onClick={resume}>Enter the Reserve</button>
-
                         <div className="menu-jump">
+                            <span className="menu-jump-label">or jump straight to a section</span>
                             {zones.map((z, i) => (
-                                <button key={z.id} type="button" onClick={() => { resume(); jump(i); }}>
+                                <button key={z.id} type="button" onClick={(e) => { e.stopPropagation(); resume(); jump(i); }}>
                                     {z.icon} {z.title}
                                 </button>
                             ))}
