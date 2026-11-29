@@ -63,6 +63,7 @@ export default class Reserve3D {
         this.zoneCooldown = 0;
         this.paused = true;
         this.jumpQueued = false;
+        this.jumpCooldown = 0;
 
         this.props = [];
         this.particles = [];
@@ -664,10 +665,7 @@ export default class Reserve3D {
 
     setJoystick(x, y) { this.joystick = { x, y }; }
     clearJoystick() { this.joystick = null; }
-    jump() {
-        // only queue a jump when on the ground (no mid-air buffering)
-        if (this.roverBody && this.roverBody.position.y <= 0.55) this.jumpQueued = true;
-    }
+    jump() { this.jumpQueued = true; }
 
     tapDrive(worldX, worldZ) {
         this.input.driveTarget = new THREE.Vector2(worldX, worldZ);
@@ -825,11 +823,16 @@ export default class Reserve3D {
         this.roverBody.velocity.z = (this.roverPos.z - this.roverBody.position.z) / dt;
         this.roverBody.angularVelocity.set(0, 0, 0);
 
-        // spacebar jump (only when grounded)
-        if (this.jumpQueued && this.roverBody.position.y <= 0.55) {
-            this.roverBody.velocity.y = 9.5;
+        // jump: single-shot, grounded-only, never buffered
+        this.jumpCooldown = Math.max(0, this.jumpCooldown - dt);
+        const grounded = this.roverBody.position.y <= 0.6 && this.roverBody.velocity.y <= 0.3;
+        if (this.jumpQueued) {
+            if (grounded && this.jumpCooldown <= 0) {
+                this.roverBody.velocity.y = 9.5;
+                this.jumpCooldown = 0.3;
+                this._emit(this.roverPos.x, 0.2, this.roverPos.z, '#cbb07c', 6, 1.5);
+            }
             this.jumpQueued = false;
-            this._emit(this.roverPos.x, 0.2, this.roverPos.z, '#cbb07c', 6, 1.5);
         }
 
         // zone proximity: open on entry, close on exit
