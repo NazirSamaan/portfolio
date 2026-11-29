@@ -48,6 +48,7 @@ export default class Reserve3D {
         this.props = [];
         this.particles = [];
         this.ripples = [];
+        this.solids = [];
 
         this._init();
         this._bindInput();
@@ -260,6 +261,12 @@ export default class Reserve3D {
             group.add(mesh);
             return mesh;
         };
+        const register = (x, z, r) => {
+            const h = group.rotation.y;
+            const c = Math.cos(h);
+            const s = Math.sin(h);
+            this.solids.push({ x: group.position.x + x * c + z * s, z: group.position.z - x * s + z * c, r });
+        };
 
         if (id === 'camp') {
             // timber outpost + solar array + welcome sign
@@ -268,6 +275,8 @@ export default class Reserve3D {
             add(new THREE.BoxGeometry(2.4, 1.6, 0.3), '#e8d5a0', 0, 1.2, -2.0); // sign
             const solar = add(new THREE.BoxGeometry(2.4, 0.1, 1.6), '#2b6a9e', 3.2, 1.6, -1.6, { metalness: 0.6, roughness: 0.3 });
             solar.rotation.x = -0.5;
+            register(0, -3.4, 2.0);
+            register(3.2, -1.6, 1.3);
         } else if (id === 'observatory') {
             add(new THREE.CylinderGeometry(1, 1.3, 7, 6), '#cfd8dc', 0, 3.5, 0);
             add(new THREE.SphereGeometry(1.5, 8, 6), '#a7b8bf', 0, 7.4, 0);
@@ -281,6 +290,7 @@ export default class Reserve3D {
             [1.2, 2, 1.5, 2.6].forEach((hh, i) => {
                 add(new THREE.BoxGeometry(0.5, hh, 0.5), '#3b82f6', -2 + i * 1.3, 9 + hh / 2, 0.5);
             });
+            register(0, 0, 1.0);
         } else if (id === 'sanctuary') {
             // education: a schoolhouse, a stack of books, a graduation cap
             add(new THREE.BoxGeometry(4, 2.4, 3), '#c9b98a', 0, 1.2, -3.4);
@@ -290,11 +300,16 @@ export default class Reserve3D {
             add(new THREE.BoxGeometry(1.3, 0.28, 0.9), '#2f9e6e', -1.1, 1.15, 1.6);
             add(new THREE.BoxGeometry(1.8, 0.12, 1.8), '#1f3a2b', 1.6, 2.6, 1.6);
             add(new THREE.CylinderGeometry(0.5, 0.5, 0.5, 12), '#1f3a2b', 1.6, 2.3, 1.6);
+            register(0, -3.4, 2.2);
+            register(-1.1, 1.6, 1.0);
+            register(1.6, 1.6, 1.1);
         } else if (id === 'workshop') {
             // garage + server racks + stacked crates
             add(new THREE.BoxGeometry(4, 2.2, 3), '#b0bec5', 0, 1.1, -3.4);
             add(new THREE.CylinderGeometry(1.6, 1.6, 0.2, 12), '#455a64', 0, 2.4, -3.4);
             for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(1, 2.4, 0.7), '#263238', -3.6, 1.2, 2 + i * 0.8);
+            register(0, -3.4, 2.0);
+            register(-3.6, 2.8, 1.4);
         } else if (id === 'trailhead') {
             // finish arch + two billboards
             add(new THREE.BoxGeometry(0.5, 4, 0.5), '#5d3a1a', -2.6, 2, 0);
@@ -302,6 +317,10 @@ export default class Reserve3D {
             add(new THREE.BoxGeometry(6, 0.7, 0.5), '#8b5a2b', 0, 4.2, 0);
             add(new THREE.BoxGeometry(2.4, 1.4, 0.2), '#e8d5a0', -1.6, 1.4, 3);
             add(new THREE.BoxGeometry(2.4, 1.4, 0.2), '#e8d5a0', 1.6, 1.4, 3);
+            register(-2.6, 0, 0.4);
+            register(2.6, 0, 0.4);
+            register(-1.6, 3, 0.7);
+            register(1.6, 3, 0.7);
         }
     }
 
@@ -589,18 +608,38 @@ export default class Reserve3D {
         }
         this.dustTimer = (this.dustTimer || 0) - dt;
 
-        // knock props
+        // knockable props: solid, but they get pushed and the rover slows
         this.props.forEach((pr) => {
             const p = pr.mesh.position;
-            const dx = p.x - this.roverPos.x;
-            const dz = p.z - this.roverPos.z;
-            if (Math.abs(dx) < pr.half + ROVER_RADIUS && Math.abs(dz) < pr.half + ROVER_RADIUS) {
-                const d = Math.hypot(dx, dz) || 1;
-                const push = 6;
-                pr.vel.x += (dx / d) * push;
-                pr.vel.z += (dz / d) * push;
+            const dx = this.roverPos.x - p.x;
+            const dz = this.roverPos.z - p.z;
+            const d = Math.hypot(dx, dz);
+            const min = pr.half + ROVER_RADIUS;
+            if (d < min && d > 0.001) {
+                const nx = dx / d;
+                const nz = dz / d;
+                this.roverPos.x = p.x + nx * min;
+                this.roverPos.z = p.z + nz * min;
+                pr.vel.x += nx * 8;
+                pr.vel.z += nz * 8;
                 pr.spin.y += (Math.random() - 0.5) * 4;
+                this.roverSpeed *= 0.6;
                 this._emit(p.x, 0.5, p.z, '#cbb07c', 6, 2);
+            }
+        });
+
+        // landmark buildings: fully solid
+        this.solids.forEach((ob) => {
+            const dx = this.roverPos.x - ob.x;
+            const dz = this.roverPos.z - ob.z;
+            const d = Math.hypot(dx, dz);
+            const min = ob.r + ROVER_RADIUS;
+            if (d < min && d > 0.0001) {
+                const nx = dx / d;
+                const nz = dz / d;
+                this.roverPos.x = ob.x + nx * min;
+                this.roverPos.z = ob.z + nz * min;
+                this.roverSpeed *= 0.5;
             }
         });
 
