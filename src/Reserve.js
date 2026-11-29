@@ -180,10 +180,6 @@ export default function Reserve() {
         engineRef.current?.clearJoystick();
         if (thumbRef.current) thumbRef.current.style.transform = 'translate(0,0)';
     };
-    const doJump = (e) => {
-        e.preventDefault();
-        engineRef.current?.jump();
-    };
 
     return (
         <div className="reserve">
@@ -379,7 +375,6 @@ export default function Reserve() {
                 onPointerCancel={joyEnd}>
                 <div className="joy-base"><span className="joy-thumb" ref={thumbRef} /></div>
             </div>
-            <button type="button" className="reserve-jump" onPointerDown={doJump} aria-label="Jump">⬆</button>
 
             {menuOpen && (
                 <div className="menu-backdrop" onClick={resume}>
@@ -396,9 +391,9 @@ export default function Reserve() {
                             <h2>Controls</h2>
                             <ul>
                                 <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — drive &amp; steer</li>
-                                <li><kbd>Shift</kbd> boost · <kbd>Space</kbd> jump</li>
+                                <li><kbd>Shift</kbd> boost</li>
                                 <li><kbd>1</kbd>–<kbd>5</kbd> fast travel · <kbd>Esc</kbd> pause</li>
-                                <li>mobile — joystick to drive · ⬆ button to jump</li>
+                                <li>mobile — joystick to drive</li>
                             </ul>
                         </div>
 
