@@ -23,6 +23,8 @@ const ACCEL = 32;
 const BRAKE = 48;
 const TURN = 3.4;
 const ROVER_RADIUS = 1.05;
+const SPAWN = [-7, -5];
+const SPAWN_HEADING = Math.atan2(7, 5); // facing base camp
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
     color, roughness: opts.roughness ?? 0.85, metalness: opts.metalness ?? 0.05,
@@ -40,6 +42,7 @@ export default class Reserve3D {
         this.keys = new Set();
         this.currentZone = null;
         this.zoneCooldown = 0;
+        this.paused = true;
 
         this.props = [];
         this.particles = [];
@@ -93,6 +96,13 @@ export default class Reserve3D {
         this._buildRover();
         this._buildProps();
         this._buildParticles();
+
+        this.camera.position.set(
+            SPAWN[0] - Math.sin(SPAWN_HEADING) * 9,
+            4.4,
+            SPAWN[1] - Math.cos(SPAWN_HEADING) * 9
+        );
+        this.camera.lookAt(SPAWN[0] + Math.sin(SPAWN_HEADING) * 7, 1.2, SPAWN[1] + Math.cos(SPAWN_HEADING) * 7);
     }
 
     /* -------------------------------------------------------- world */
@@ -298,8 +308,8 @@ export default class Reserve3D {
     _buildRover() {
         this.rover = new THREE.Group();
         this.world.add(this.rover);
-        this.roverPos = new THREE.Vector3(0, 0, 0);
-        this.roverHeading = 0;
+        this.roverPos = new THREE.Vector3(SPAWN[0], 0, SPAWN[1]);
+        this.roverHeading = SPAWN_HEADING;
         this.roverSpeed = 0;
         this.bodyBob = 0;
 
@@ -488,15 +498,28 @@ export default class Reserve3D {
 
     _tick = () => {
         const dt = Math.min(this.clock.getDelta(), 1 / 30);
-        this._readInput();
-        this._updateRover(dt);
-        this._updateProps(dt);
-        this._updateParticles(dt);
-        this._updateZones(dt);
-        this._updateWater(dt);
-        this._updateCamera(dt);
+        if (!this.paused) {
+            this._readInput();
+            this._updateRover(dt);
+            this._updateProps(dt);
+            this._updateParticles(dt);
+            this._updateZones(dt);
+            this._updateWater(dt);
+            this._updateCamera(dt);
+        }
         this.renderer.render(this.scene, this.camera);
     };
+
+    setPaused(value) {
+        this.paused = value;
+        if (value) {
+            this.keys.clear();
+            this.joystick = null;
+            this.input.steer = 0;
+            this.input.throttle = 0;
+        }
+        this.clock.getDelta(); // drain the accumulated frame time
+    }
 
     _updateRover(dt) {
         const { steer, throttle } = this.input;

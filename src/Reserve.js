@@ -12,6 +12,7 @@ export default function Reserve() {
     const boostRef = useRef(null);
     const [zoneId, setZoneId] = useState(null);
     const [webglError, setWebglError] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(true);
 
     useEffect(() => {
         let engine = null;
@@ -64,6 +65,29 @@ export default function Reserve() {
     const zone = zones.find((z) => z.id === zoneId);
     const close = () => setZoneId(null);
 
+    const pause = () => {
+        engineRef.current?.setPaused(true);
+        setMenuOpen(true);
+    };
+    const resume = () => {
+        engineRef.current?.setPaused(false);
+        setMenuOpen(false);
+    };
+
+    // Escape toggles the pause menu
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape') {
+                setMenuOpen((open) => {
+                    engineRef.current?.setPaused(!open);
+                    return !open;
+                });
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     const tap = (e) => {
         if (e.target.closest('.reserve-hud, .reserve-panel, .reserve-joystick, .reserve-hint')) return;
         engineRef.current?.tapAt(e.clientX, e.clientY);
@@ -114,6 +138,7 @@ export default function Reserve() {
                         </button>
                     ))}
                 </nav>
+                <button type="button" className="pause-btn" onClick={pause} aria-label="Pause">⏸</button>
             </header>
 
             <div className="reserve-hint" aria-hidden="true">
@@ -178,6 +203,38 @@ export default function Reserve() {
                 onPointerCancel={joyEnd}>
                 <div className="joy-base"><span className="joy-thumb" ref={thumbRef} /></div>
             </div>
+
+            {menuOpen && (
+                <div className="menu-backdrop">
+                    <div className="menu" role="dialog" aria-modal="true" aria-label="Pause menu">
+                        <span className="menu-kicker">Borneo Tech Reserve</span>
+                        <h1>{profile.name}</h1>
+                        <p className="menu-sub">{profile.role} · drive the solar rover between the five pads to explore my work.</p>
+
+                        <div className="menu-controls">
+                            <h2>Controls</h2>
+                            <ul>
+                                <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys — drive &amp; steer</li>
+                                <li><kbd>A</kbd> turn left · <kbd>D</kbd> turn right</li>
+                                <li><kbd>Shift</kbd> — boost</li>
+                                <li><kbd>click</kbd> / <kbd>tap</kbd> — drive to that point</li>
+                                <li><kbd>1</kbd>–<kbd>5</kbd> — fast travel · <kbd>Esc</kbd> — pause</li>
+                                <li>mobile — joystick (bottom-left) or tap to drive</li>
+                            </ul>
+                        </div>
+
+                        <button type="button" className="menu-start" onClick={resume}>Enter the Reserve</button>
+
+                        <div className="menu-jump">
+                            {zones.map((z, i) => (
+                                <button key={z.id} type="button" onClick={() => { resume(); jump(i); }}>
+                                    {z.icon} {z.title}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

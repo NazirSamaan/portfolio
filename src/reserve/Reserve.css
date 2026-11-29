@@ -244,6 +244,99 @@
 }
 @keyframes blink { 50% { opacity: .4; } }
 
+/* ---------------- pause button + menu ---------------- */
+
+.pause-btn {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, .3);
+    background: rgba(255, 255, 255, .14);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #eaf6ee;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+.pause-btn:hover { background: rgba(255, 255, 255, .26); }
+
+.menu-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(12, 26, 18, .62);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: grid;
+    place-items: center;
+    padding: 20px;
+}
+.menu {
+    width: min(480px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: rgba(250, 253, 251, .96);
+    border-radius: 18px;
+    padding: 34px 32px;
+    color: #14251b;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .4);
+    animation: menuIn .25s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes menuIn { from { transform: translateY(14px); opacity: 0; } }
+
+.menu-kicker {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: #2f9e6e;
+}
+.menu h1 { font-size: 26px; letter-spacing: -.02em; margin: 10px 0 8px; line-height: 1.15; }
+.menu-sub { font-size: 14px; color: #4a6655; line-height: 1.6; margin-bottom: 22px; }
+
+.menu-controls h2 { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #2f9e6e; margin-bottom: 10px; }
+.menu-controls ul { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 8px; }
+.menu-controls li { font-size: 13.5px; color: #2c4436; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.menu-controls kbd {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    background: #eef2ec;
+    border: 1px solid #c9d4c6;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 7px;
+    color: #1f3a2b;
+}
+
+.menu-start {
+    width: 100%;
+    min-height: 50px;
+    border: 0;
+    border-radius: 10px;
+    background: #1f3a2b;
+    color: #eaf6ee;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+.menu-start:hover { background: #2f9e6e; }
+
+.menu-jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.menu-jump button {
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid #c9d4c6;
+    background: #eef2ec;
+    color: #1f3a2b;
+    font-size: 12px;
+    cursor: pointer;
+}
+.menu-jump button:hover { background: #dfe9da; }
+
 /* ---------------- joystick ---------------- */
 
 .reserve-joystick {
