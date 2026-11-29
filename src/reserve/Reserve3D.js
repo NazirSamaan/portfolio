@@ -17,11 +17,11 @@ import { zones } from './reserveData';
    ============================================================ */
 
 const ISLAND_RADIUS = 34;
-const MAX_SPEED = 26;
-const BOOST_SPEED = 44;
-const ACCEL = 48;
-const BRAKE = 60;
-const TURN = 3.8;
+const MAX_SPEED = 18;
+const BOOST_SPEED = 30;
+const ACCEL = 32;
+const BRAKE = 48;
+const TURN = 3.4;
 const ROVER_RADIUS = 1.05;
 
 const mat = (color, opts = {}) => new THREE.MeshStandardMaterial({
@@ -520,7 +520,7 @@ export default class Reserve3D {
         } else {
             const dir = throttle < 0 ? -1 : 1;
             const ratio = Math.abs(this.roverSpeed) / BOOST_SPEED;
-            this.roverHeading += steer * TURN * dt * dir * (1 - ratio * 0.35);
+            this.roverHeading -= steer * TURN * dt * dir * (1 - ratio * 0.35);
         }
 
         const cap = this.input.boost ? BOOST_SPEED : MAX_SPEED;
